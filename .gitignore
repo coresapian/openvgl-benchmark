@@ -1,0 +1,5 @@
+weights/
+*.safetensors
+*.ply
+*.npz
+__pycache__/
