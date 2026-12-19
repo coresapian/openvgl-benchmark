@@ -91,3 +91,9 @@ The recorded run used a conda environment with PyTorch 2.6.0+cu124 and the VGGT-
 ## Licence
 
 The benchmark harness and documents in this repository are original work in this repository. OpenVGL's code is MIT and its model weights are CC BY-NC 4.0, noncommercial use only. VGGT-Omega keeps its own licence. No weights or scene data are distributed here.
+
+## Documentation
+
+- [Documentation rules](./docs/DOCUMENTATION_RULES.md)
+- [Agent handbook](./AGENTS.md)
+- [Changelog](./CHANGELOG.md)
