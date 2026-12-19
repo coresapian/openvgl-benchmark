@@ -40,7 +40,7 @@ Sim(3) alignment fitted on the 54 camera centers of each model:
   VGGT-Omega units, against a trajectory extent of about 1.9 units.
   The two camera trajectories have closely matching shape.
 
-Point cloud nearest-neighbour distances after the same alignment
+Point cloud nearest-neighbor distances after the same alignment
 (200,000 points sampled from each cloud):
 
 - OpenVGL points to VGGT-Omega cloud: median 0.0079, mean 0.0095,

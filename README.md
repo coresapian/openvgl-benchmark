@@ -4,15 +4,10 @@
 
 Measured answer: yes, it fits at 54 frames, with 751 MiB to spare. It uses more memory and runs slower than VGGT-Omega on identical input, and the two reconstructions agree closely on camera trajectory and surface shape. Full numbers below.
 
-![Hardware](https://img.shields.io/badge/GPU-RTX%204070%20Ti%2016%20GB-76B900)
-![Frames](https://img.shields.io/badge/input-54%20real%20keyframes-blue)
-![OpenVGL weights](https://img.shields.io/badge/OpenVGL%20weights-CC%20BY--NC%204.0-orange)
-![OpenVGL code](https://img.shields.io/badge/OpenVGL%20code-MIT-green)
-![Status](https://img.shields.io/badge/status-first%20run%20complete-brightgreen)
 
-![OpenVGL and VGGT-Omega point clouds of the same room, real colours](assets/hero.png)
+![OpenVGL and VGGT-Omega point clouds of the same room, real colors](assets/hero.png)
 
-*The same 54 photographs, rebuilt by each model. Real point colours from each model's own output file.*
+*The same 54 photographs, rebuilt by each model. Real point colors from each model's own output file.*
 
 ![Rotating view of both point clouds](assets/turntable.gif)
 
@@ -55,7 +50,7 @@ The one open finding: nearly every OpenVGL point sits close to a VGGT-Omega poin
 1. Identical input: the same 54 keyframes used for an earlier VGGT-Omega run, staged locally and verified by reading them back.
 2. Weights verified before any run: SHA-256 of both OpenVGL files checked against the release's own SHA256SUMS file, revision v1.0.2.
 3. Solo runs, one model at a time, with a 1-second whole-card memory sampler running beside each.
-4. Comparison on the outputs only: similarity alignment fitted on the 54 camera centers of each model, then nearest-neighbour distances between the clouds in both directions on 200,000 sampled points per cloud.
+4. Comparison on the outputs only: similarity alignment fitted on the 54 camera centers of each model, then nearest-neighbor distances between the clouds in both directions on 200,000 sampled points per cloud.
 
 ## Repository layout
 
@@ -88,9 +83,9 @@ The recorded run used a conda environment with PyTorch 2.6.0+cu124 and the VGGT-
 - OpenVGL weights: https://huggingface.co/open-vgl/OpenVGL revision v1.0.2
 - VGGT-Omega checkpoint: facebook/VGGT-Omega, file vggt_omega_1b_512.pt
 
-## Licence
+## License
 
-The benchmark harness and documents in this repository are original work in this repository. OpenVGL's code is MIT and its model weights are CC BY-NC 4.0, noncommercial use only. VGGT-Omega keeps its own licence. No weights or scene data are distributed here.
+The benchmark harness and documents in this repository are original work in this repository. OpenVGL's code is MIT and its model weights are CC BY-NC 4.0, noncommercial use only. VGGT-Omega keeps its own license. No weights or scene data are distributed here.
 
 ## Documentation
 
