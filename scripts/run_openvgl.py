@@ -16,6 +16,17 @@ import numpy as np
 import torch
 
 UPSTREAM = Path(__file__).resolve().parent.parent / "upstream"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from benchlib import (  # noqa: E402
+    OPENVGL_UPSTREAM_COMMIT,
+    check_range,
+    verify_openvgl_weights,
+    verify_upstream_pin,
+)
+
+# The upstream code is executed, so it is verified before any of it is
+# imported: pinned commit, clean tree, pinned weight hashes.
+verify_upstream_pin(UPSTREAM)
 sys.path.insert(0, str(UPSTREAM))
 
 from infer import load_images, reconstruct  # noqa: E402
@@ -30,6 +41,9 @@ def main():
     ap.add_argument("--long-side", type=int, default=518)
     ap.add_argument("--confidence", type=float, default=0.5)
     args = ap.parse_args()
+    check_range("long-side", args.long_side, 64, 4096)
+    check_range("confidence", args.confidence, 0.0, 1.0)
+    verify_openvgl_weights(args.weights)
     args.out.mkdir(parents=True, exist_ok=True)
 
     t0 = time.time()
@@ -56,8 +70,8 @@ def main():
     depth = prediction["depth"]
     summary = {
         "model": "OpenVGL",
-        "upstream_commit": "8e2b5b8",
-        "weights": str(args.weights),
+        "upstream_commit": OPENVGL_UPSTREAM_COMMIT,
+        "weights": args.weights.name,
         "n_images": int(images.shape[0]),
         "image_shape_hwc": list(images.shape[1:]),
         "long_side": args.long_side,

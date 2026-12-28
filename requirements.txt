@@ -1,0 +1,13 @@
+# Pinned dependencies for the benchmark harness.
+# Exact versions only: install with pip install -r requirements.txt.
+# PyTorch 2.6.0 is the recorded run environment; install the CUDA
+# build from the PyTorch index when a graphics card is used:
+#   pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
+torch==2.6.0
+numpy==2.2.3
+scipy==1.15.2
+safetensors==0.5.3
+Pillow==11.1.0
+einops==0.8.1
+huggingface-hub==0.29.3
+matplotlib==3.10.1
