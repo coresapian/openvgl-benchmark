@@ -31,10 +31,15 @@ MODELS = [
 
 def load(path, n):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from benchlib import read_ply_header
+    from benchlib import check_ply_body_size, read_ply_header
 
     with open(path, "rb") as f:
-        count = read_ply_header(f)
+        count, header_bytes = read_ply_header(f)
+    # The body must be exactly the size the header promises before
+    # anything is read from it.
+    check_ply_body_size(path, count, header_bytes)
+    with open(path, "rb") as f:
+        f.seek(header_bytes)
         dt = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4"),
                        ("r", "u1"), ("g", "u1"), ("b", "u1")])
         data = np.fromfile(f, dtype=dt, count=count)

@@ -36,18 +36,31 @@ sample() { # $1 = csv path
 
 peak() { awk -F, 'NR>1 && $2>m {m=$2} END {print m+0}' "$1"; }
 
+# The sampler is a background child: it is always killed AND waited
+# for, including when the script is interrupted, so it can never be
+# left running or left as a zombie.
+SAMPLER=""
+stop_sampler() {
+  if [ -n "$SAMPLER" ]; then
+    kill "$SAMPLER" 2>/dev/null
+    wait "$SAMPLER" 2>/dev/null
+    SAMPLER=""
+  fi
+}
+trap stop_sampler EXIT INT TERM
+
 echo "--- OpenVGL ---"
 sample "$BASE/logs/openvgl-vram.csv" & SAMPLER=$!
 "$PY" "$BASE/scripts/run_openvgl.py" "$SCENE" --weights "$BASE/weights" --out "$BASE/outputs/openvgl"
 RC_OV=$?
-kill "$SAMPLER" 2>/dev/null
+stop_sampler
 echo "openvgl exit=$RC_OV peak_card_mib=$(peak "$BASE/logs/openvgl-vram.csv")"
 
 echo "--- VGGT-Omega ---"
 sample "$BASE/logs/vggt-vram.csv" & SAMPLER=$!
 "$PY" "$BASE/scripts/run_vggt_omega.py" "$SCENE" --out "$BASE/outputs/vggt-omega"
 RC_VG=$?
-kill "$SAMPLER" 2>/dev/null
+stop_sampler
 echo "vggt exit=$RC_VG peak_card_mib=$(peak "$BASE/logs/vggt-vram.csv")"
 
 echo "--- compare (CPU) ---"

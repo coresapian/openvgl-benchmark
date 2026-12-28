@@ -1,10 +1,15 @@
 # Pinned dependencies for the benchmark harness.
 # Exact versions only: install with pip install -r requirements.txt.
+# For a fully hashed install, use the generated lock instead:
+#   pip install --require-hashes -r requirements.lock
 # PyTorch 2.6.0 is the recorded run environment; install the CUDA
 # build from the PyTorch index when a graphics card is used:
 #   pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
 torch==2.6.0
-numpy==2.2.3
+# The VGGT-Omega package is not published on PyPI; it is pinned to an
+# exact commit of its source repository.
+vggt-omega @ git+https://github.com/facebookresearch/vggt-omega@48b23c8ce72c9a8fcf987f0d7f43d8e4870759f6
+numpy==1.26.4
 scipy==1.15.2
 safetensors==0.5.3
 Pillow==11.1.0

@@ -24,11 +24,12 @@ OPENVGL_WEIGHT_SHA256 = {
 }
 
 # PLY bounds: a header is a few hundred bytes in every file this
-# harness writes or reads, and no recorded run exceeds 15 million
-# vertices. The caps stop a crafted file from making a reader allocate
-# or scan without limit.
+# harness writes or reads. The largest recorded cloud is 14,266,368
+# vertices, so the cap sits just above the real range at 20 million:
+# a crafted file cannot make a reader allocate gigabytes before any
+# subsampling happens, and readers memory-map and subsample first.
 MAX_PLY_HEADER_BYTES = 65536
-MAX_PLY_VERTICES = 100_000_000
+MAX_PLY_VERTICES = 20_000_000
 PLY_RECORD_BYTES = 15  # 3 float32 coordinates + 3 unsigned byte colours
 
 
@@ -66,36 +67,63 @@ def load_checkpoint_safely(path, expected_sha256):
 
 
 def verify_openvgl_weights(weights_dir):
-    """Check every pinned OpenVGL weight file that is present."""
+    """Require BOTH pinned OpenVGL weight files, hash-verified.
+
+    Returns a mapping of file name to the SHA-256 that was verified,
+    so the caller can record the hashes in its summary. A directory
+    holding only one of the two files is refused: the model needs
+    both, and a partial set is exactly what a replaced file hides in.
+    """
     weights_dir = Path(weights_dir)
-    checked = []
+    verified = {}
     for name, expected in OPENVGL_WEIGHT_SHA256.items():
         candidate = weights_dir / name
-        if candidate.is_file():
-            verify_sha256(candidate, expected)
-            checked.append(name)
-    if not checked:
-        raise ValueError(
-            f"no pinned OpenVGL weight files found in {weights_dir.name}; "
-            "refusing to run with unverified weights"
-        )
-    return checked
+        if not candidate.is_file():
+            raise ValueError(
+                f"required OpenVGL weight file missing: {name}; "
+                "both pinned files must be present and verified"
+            )
+        verify_sha256(candidate, expected)
+        verified[name] = expected
+    return verified
 
 
-def verify_upstream_pin(upstream_dir, expected_commit=OPENVGL_UPSTREAM_COMMIT):
-    """Fail closed unless the sibling upstream checkout is the pinned
-    commit with a clean working tree.
+def upstream_tree_hashes(upstream_dir):
+    """SHA-256 of every file in a tree, keyed by relative path."""
+    upstream_dir = Path(upstream_dir)
+    hashes = {}
+    for path in sorted(upstream_dir.rglob("*")):
+        if path.is_file() and ".git" not in path.relative_to(upstream_dir).parts:
+            hashes[path.relative_to(upstream_dir).as_posix()] = sha256_of(path)
+    return hashes
 
-    A checkout without git metadata can prove its commit with an
-    UPSTREAM_COMMIT file holding the full commit hash. Anything else
-    is unverified and is refused, because this harness executes the
-    upstream code.
+
+def verify_upstream_pin(upstream_dir, expected_commit=OPENVGL_UPSTREAM_COMMIT,
+                        manifest_path=None):
+    """Fail closed unless the sibling upstream tree is verified.
+
+    Two proofs are accepted, and nothing else:
+
+    - A git checkout whose HEAD is the pinned commit and whose
+      status, ignored files included, is completely clean. An ignored
+      file counts: a stray shared library or module inside the tree
+      can shadow an import, so a tree with ignored extras is not the
+      pinned tree.
+    - A tree with no git metadata whose every file matches the
+      tree manifest committed in this repository
+      (``upstream-manifest.sha256``, in sha256sum format, generated
+      from a git-verified checkout by
+      ``scripts/make_upstream_manifest.py``). The manifest lives
+      outside the upstream tree, so editing the tree cannot edit its
+      own proof. Extra, missing, or changed files all fail.
+
+    A self-attested marker inside the tree is not a proof and is
+    never consulted.
     """
     upstream_dir = Path(upstream_dir)
     if not upstream_dir.is_dir():
         raise ValueError(f"upstream directory missing: {upstream_dir.name}")
-    git_dir = upstream_dir / ".git"
-    if git_dir.exists():
+    if (upstream_dir / ".git").exists():
         head = subprocess.run(
             ["git", "-C", str(upstream_dir), "rev-parse", "HEAD"],
             capture_output=True, text=True, check=True,
@@ -106,30 +134,50 @@ def verify_upstream_pin(upstream_dir, expected_commit=OPENVGL_UPSTREAM_COMMIT):
                 f"commit {expected_commit}; refusing to execute it"
             )
         status = subprocess.run(
-            ["git", "-C", str(upstream_dir), "status", "--porcelain"],
+            ["git", "-C", str(upstream_dir), "status",
+             "--porcelain", "--ignored"],
             capture_output=True, text=True, check=True,
         ).stdout.strip()
         if status:
             raise ValueError(
-                "upstream working tree is not clean; refusing to "
-                "execute modified upstream code"
+                "upstream working tree is not clean (ignored files "
+                "included); refusing to execute modified upstream code"
             )
         return head
-    marker = upstream_dir / "UPSTREAM_COMMIT"
-    if marker.is_file() and marker.read_text().strip() == expected_commit:
-        return expected_commit
-    raise ValueError(
-        "upstream checkout has no git metadata and no UPSTREAM_COMMIT "
-        "marker matching the pinned commit; refusing to execute it"
-    )
+    if manifest_path is None:
+        manifest_path = upstream_dir.parent / "upstream-manifest.sha256"
+    manifest_path = Path(manifest_path)
+    if not manifest_path.is_file():
+        raise ValueError(
+            "upstream checkout has no git metadata and no tree "
+            "manifest is committed in this repository; refusing to "
+            "execute unverified upstream code"
+        )
+    expected = {}
+    for line in manifest_path.read_text().splitlines():
+        if not line.strip():
+            continue
+        digest, _, rel = line.partition("  ")
+        expected[rel.strip()] = digest.strip()
+    actual = upstream_tree_hashes(upstream_dir)
+    if actual != expected:
+        changed = sorted(
+            rel for rel in set(actual) | set(expected)
+            if actual.get(rel) != expected.get(rel)
+        )
+        raise ValueError(
+            "upstream tree does not match the committed manifest; "
+            f"first differences: {changed[:5]}; refusing to execute it"
+        )
+    return expected_commit
 
 
 def read_ply_header(handle):
     """Read a PLY header one byte at a time with a hard size cap.
 
-    Returns the vertex count. Raises on an oversized header, a
-    missing end marker, a missing or negative vertex count, or a
-    count above the cap.
+    Returns the vertex count and the header length in bytes. Raises
+    on an oversized header, a missing end marker, a missing or
+    negative vertex count, or a count above the cap.
     """
     header = b""
     while not header.endswith(b"end_header\n"):
@@ -151,7 +199,23 @@ def read_ply_header(handle):
         raise ValueError(
             f"PLY vertex count {count} is outside 0..{MAX_PLY_VERTICES}"
         )
-    return count
+    return count, len(header)
+
+
+def check_ply_body_size(path, count, header_bytes):
+    """Require the file to be exactly header + count records.
+
+    Catches truncated and padded bodies before any reader touches
+    the data. Returns the expected total size in bytes.
+    """
+    expected = header_bytes + count * PLY_RECORD_BYTES
+    actual = Path(path).stat().st_size
+    if actual != expected:
+        raise ValueError(
+            f"PLY body size mismatch for {Path(path).name}: file is "
+            f"{actual} bytes, header promises {expected}"
+        )
+    return expected
 
 
 def check_range(name, value, low, high):

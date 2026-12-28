@@ -96,7 +96,9 @@ class PlyHeaderTests(unittest.TestCase):
         ).encode()
 
     def test_normal_header(self):
-        self.assertEqual(benchlib.read_ply_header(io.BytesIO(self._header(12))), 12)
+        count, header_bytes = benchlib.read_ply_header(io.BytesIO(self._header(12)))
+        self.assertEqual(count, 12)
+        self.assertEqual(header_bytes, len(self._header(12)))
 
     def test_oversized_header_rejected(self):
         blob = b"ply\n" + b"x" * (benchlib.MAX_PLY_HEADER_BYTES + 1)
@@ -124,15 +126,82 @@ class UpstreamPinTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 benchlib.verify_upstream_pin(Path(tmp))
 
-    def test_marker_matching_pin_passes(self):
+    def test_self_attested_marker_is_not_a_proof(self):
+        # A marker file inside the tree proves nothing: a tampered
+        # tree can carry one. Without git metadata and without the
+        # committed manifest, verification must fail.
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "UPSTREAM_COMMIT").write_text(
                 benchlib.OPENVGL_UPSTREAM_COMMIT + "\n"
             )
+            with self.assertRaises(ValueError):
+                benchlib.verify_upstream_pin(Path(tmp))
+
+    def _manifest_for(self, tree, manifest):
+        hashes = benchlib.upstream_tree_hashes(tree)
+        manifest.write_text(
+            "".join(f"{d}  {rel}\n" for rel, d in sorted(hashes.items()))
+        )
+
+    def test_manifest_matching_tree_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "upstream"
+            tree.mkdir()
+            (tree / "infer.py").write_text("x = 1\n")
+            (tree / "pkg").mkdir()
+            (tree / "pkg" / "m.py").write_text("y = 2\n")
+            manifest = Path(tmp) / "upstream-manifest.sha256"
+            self._manifest_for(tree, manifest)
             self.assertEqual(
-                benchlib.verify_upstream_pin(Path(tmp)),
+                benchlib.verify_upstream_pin(tree, manifest_path=manifest),
                 benchlib.OPENVGL_UPSTREAM_COMMIT,
             )
+
+    def test_manifest_tampered_tree_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "upstream"
+            tree.mkdir()
+            (tree / "infer.py").write_text("x = 1\n")
+            manifest = Path(tmp) / "upstream-manifest.sha256"
+            self._manifest_for(tree, manifest)
+            (tree / "infer.py").write_text("x = 'tampered'\n")
+            with self.assertRaises(ValueError):
+                benchlib.verify_upstream_pin(tree, manifest_path=manifest)
+
+    def test_manifest_extra_file_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "upstream"
+            tree.mkdir()
+            (tree / "infer.py").write_text("x = 1\n")
+            manifest = Path(tmp) / "upstream-manifest.sha256"
+            self._manifest_for(tree, manifest)
+            (tree / "evil.py").write_text("import os\n")
+            with self.assertRaises(ValueError):
+                benchlib.verify_upstream_pin(tree, manifest_path=manifest)
+
+    def test_git_checkout_with_ignored_extra_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "upstream"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            (repo / ".gitignore").write_text("*.so\n")
+            (repo / "a.py").write_text("x = 1\n")
+            subprocess.run(
+                ["git", "-C", str(repo), "-c", "user.email=t@t",
+                 "-c", "user.name=t", "add", "-A"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "-c", "user.email=t@t",
+                 "-c", "user.name=t", "commit", "-q", "-m", "x"], check=True)
+            head = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                capture_output=True, text=True, check=True).stdout.strip()
+            # Clean at the expected commit passes.
+            self.assertEqual(
+                benchlib.verify_upstream_pin(repo, expected_commit=head), head)
+            # An ignored shared library inside the tree fails it.
+            (repo / "shadow.so").write_bytes(b"\x7fELF")
+            with self.assertRaises(ValueError):
+                benchlib.verify_upstream_pin(repo, expected_commit=head)
 
     def test_git_checkout_at_wrong_commit_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -144,6 +213,37 @@ class UpstreamPinTests(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 benchlib.verify_upstream_pin(Path(tmp))
+
+
+class OpenVGLWeightsTests(unittest.TestCase):
+    def _weights_dir(self, tmp, names):
+        folder = Path(tmp) / "weights"
+        folder.mkdir()
+        for name in names:
+            (folder / name).write_bytes(b"placeholder")
+        return folder
+
+    def test_both_files_required(self):
+        # Patch the pinned hashes to the placeholder contents so the
+        # only failure mode left is a missing file.
+        import hashlib as _hl
+        digest = _hl.sha256(b"placeholder").hexdigest()
+        original = dict(benchlib.OPENVGL_WEIGHT_SHA256)
+        benchlib.OPENVGL_WEIGHT_SHA256.update(
+            {name: digest for name in original})
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                one = self._weights_dir(tmp, ["openvgl.safetensors"])
+                with self.assertRaises(ValueError):
+                    benchlib.verify_openvgl_weights(one)
+            with tempfile.TemporaryDirectory() as tmp:
+                both = self._weights_dir(
+                    tmp, ["openvgl.safetensors", "confidence.safetensors"])
+                verified = benchlib.verify_openvgl_weights(both)
+                self.assertEqual(set(verified), set(original))
+                self.assertTrue(all(v == digest for v in verified.values()))
+        finally:
+            benchlib.OPENVGL_WEIGHT_SHA256.update(original)
 
 
 class RangeTests(unittest.TestCase):

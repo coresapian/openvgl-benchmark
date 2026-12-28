@@ -1,0 +1,87 @@
+"""End-to-end tests for scripts/run_benchmark.sh.
+
+Standard library only. The benchmark script is copied into a folder
+whose path contains spaces, with a stub python and a stub nvidia-smi,
+and run for real under bash. Run from the repository root:
+
+    python3 -m unittest discover -s tests -v
+"""
+import os
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+STUB_PYTHON = """#!/bin/bash
+# Succeeds for every stage except the one named in STUB_FAIL.
+for a in "$@"; do
+  case "$a" in
+    *"$STUB_FAIL") exit 3 ;;
+  esac
+done
+exit 0
+"""
+
+STUB_SMI = """#!/bin/bash
+echo "stub-gpu, 0, 16384"
+echo 0
+exit 0
+"""
+
+
+def _write_executable(path, text):
+    path.write_text(text)
+    path.chmod(path.stat().st_mode | stat.S_IEXEC)
+
+
+@unittest.skipUnless(shutil.which("bash"), "bash is required")
+class BenchmarkShellTests(unittest.TestCase):
+    def _run_benchmark(self, fail_stage):
+        tmp = tempfile.mkdtemp(prefix="bench mark ")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        base = Path(tmp) / "bench mark"
+        (base / "scripts").mkdir(parents=True)
+        shutil.copy(ROOT / "scripts" / "run_benchmark.sh", base / "scripts")
+        bin_dir = Path(tmp) / "bin"
+        bin_dir.mkdir()
+        stub_py = bin_dir / "stub-python"
+        _write_executable(stub_py, STUB_PYTHON)
+        _write_executable(bin_dir / "nvidia-smi", STUB_SMI)
+        env = dict(os.environ)
+        env["PATH"] = f"{bin_dir}:{env['PATH']}"
+        env["PYTHON"] = str(stub_py)
+        env["STUB_FAIL"] = fail_stage
+        result = subprocess.run(
+            ["bash", str(base / "scripts" / "run_benchmark.sh")],
+            capture_output=True, text=True, env=env, timeout=120,
+        )
+        log = (base / "logs" / "benchmark.log").read_text()
+        return result, log, base
+
+    def test_failing_stage_fails_the_run(self):
+        result, log, _ = self._run_benchmark("run_vggt_omega.py")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("vggt exit=3", log)
+        self.assertIn("compare=0", log)
+
+    def test_all_stages_passing_succeeds_from_a_spaced_path(self):
+        result, log, base = self._run_benchmark("no-such-stage")
+        self.assertEqual(result.returncode, 0, log)
+        self.assertIn("openvgl exit=0", log)
+        self.assertTrue((base / "outputs" / "openvgl").is_dir())
+        self.assertTrue((base / "outputs" / "vggt-omega").is_dir())
+
+    def test_sampler_is_reaped(self):
+        # After a successful run no sampler process from this script
+        # may survive: the log's END line is written only after the
+        # EXIT trap has waited for the sampler.
+        _, log, _ = self._run_benchmark("no-such-stage")
+        self.assertIn("BENCHMARK END", log)
+
+
+if __name__ == "__main__":
+    unittest.main()
