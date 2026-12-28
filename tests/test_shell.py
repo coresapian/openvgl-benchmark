@@ -124,6 +124,42 @@ class BenchmarkShellTests(unittest.TestCase):
         _, log, _ = self._run_benchmark("no-such-stage")
         self.assertIn("BENCHMARK END", log)
 
+    def test_sampler_stops_writing_after_the_run_is_signalled(self):
+        # Direct evidence, not a log line: while the run is alive its
+        # sampler appends to the video memory CSV every 2 seconds;
+        # after the run is signalled and exits, the file must stop
+        # growing, which can only happen if the sampler is dead.
+        tmp = tempfile.mkdtemp(prefix="bench reap ")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        base = Path(tmp) / "bench reap"
+        (base / "scripts").mkdir(parents=True)
+        shutil.copy(ROOT / "scripts" / "run_benchmark.sh", base / "scripts")
+        bin_dir = Path(tmp) / "bin"
+        bin_dir.mkdir()
+        slow_py = bin_dir / "slow-python"
+        _write_executable(slow_py, SLOW_PYTHON)
+        _write_executable(bin_dir / "nvidia-smi", STUB_SMI)
+        env = dict(os.environ)
+        env["PATH"] = f"{bin_dir}:{env['PATH']}"
+        env["PYTHON"] = str(slow_py)
+        proc = subprocess.Popen(
+            ["bash", str(base / "scripts" / "run_benchmark.sh")],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        csv = base / "logs" / "openvgl-vram.csv"
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            if csv.exists() and len(csv.read_text().splitlines()) >= 3:
+                break
+            time.sleep(0.3)
+        self.assertTrue(csv.exists(), "sampler never wrote its CSV")
+        os.killpg(proc.pid, signal.SIGTERM)
+        self.assertEqual(proc.wait(timeout=30), 143)
+        lines_at_exit = len(csv.read_text().splitlines())
+        time.sleep(5)
+        self.assertEqual(len(csv.read_text().splitlines()), lines_at_exit)
+
 
 if __name__ == "__main__":
     unittest.main()

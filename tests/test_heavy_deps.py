@@ -134,6 +134,17 @@ class CompareGuardTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 make_media.load(path, 50)
 
+    def test_zero_vertex_ply_is_a_clean_refusal(self):
+        compare = self._import_compare()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scene.ply"
+            path.write_bytes(
+                b"ply\nformat binary_little_endian 1.0\n"
+                b"element vertex 0\nproperty float x\nend_header\n"
+            )
+            with self.assertRaises(ValueError):
+                compare.load_ply_points(path, 100, np.random.default_rng(0))
+
     def test_ply_load_rejects_a_truncated_body(self):
         compare = self._import_compare()
         with tempfile.TemporaryDirectory() as tmp:
