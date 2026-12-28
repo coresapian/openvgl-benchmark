@@ -137,71 +137,20 @@ class UpstreamPinTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 benchlib.verify_upstream_pin(Path(tmp))
 
-    def _manifest_for(self, tree, manifest):
-        hashes = benchlib.upstream_tree_hashes(tree)
-        manifest.write_text(
-            "".join(f"{d}  {rel}\n" for rel, d in sorted(hashes.items()))
-        )
-
-    def test_manifest_matching_tree_passes(self):
+    def test_manifest_does_not_save_a_non_git_tree(self):
+        # Round 3: there is no non-git proof path at all. A manifest
+        # written for a tree, even a perfectly matching one, is a
+        # plain file that whoever controls the tree can also write,
+        # so it is not consulted.
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp) / "upstream"
             tree.mkdir()
             (tree / "infer.py").write_text("x = 1\n")
-            (tree / "pkg").mkdir()
-            (tree / "pkg" / "m.py").write_text("y = 2\n")
-            manifest = Path(tmp) / "upstream-manifest.sha256"
-            self._manifest_for(tree, manifest)
-            self.assertEqual(
-                benchlib.verify_upstream_pin(tree, manifest_path=manifest),
-                benchlib.OPENVGL_UPSTREAM_COMMIT,
-            )
-
-    def test_manifest_tampered_tree_rejected(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tree = Path(tmp) / "upstream"
-            tree.mkdir()
-            (tree / "infer.py").write_text("x = 1\n")
-            manifest = Path(tmp) / "upstream-manifest.sha256"
-            self._manifest_for(tree, manifest)
-            (tree / "infer.py").write_text("x = 'tampered'\n")
+            digest = benchlib.sha256_of(tree / "infer.py")
+            (Path(tmp) / "upstream-manifest.sha256").write_text(
+                f"{digest}  infer.py\n")
             with self.assertRaises(ValueError):
-                benchlib.verify_upstream_pin(tree, manifest_path=manifest)
-
-    def test_manifest_extra_file_rejected(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tree = Path(tmp) / "upstream"
-            tree.mkdir()
-            (tree / "infer.py").write_text("x = 1\n")
-            manifest = Path(tmp) / "upstream-manifest.sha256"
-            self._manifest_for(tree, manifest)
-            (tree / "evil.py").write_text("import os\n")
-            with self.assertRaises(ValueError):
-                benchlib.verify_upstream_pin(tree, manifest_path=manifest)
-
-    def test_git_checkout_with_ignored_extra_rejected(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = Path(tmp) / "upstream"
-            repo.mkdir()
-            subprocess.run(["git", "init", "-q", str(repo)], check=True)
-            (repo / ".gitignore").write_text("*.so\n")
-            (repo / "a.py").write_text("x = 1\n")
-            subprocess.run(
-                ["git", "-C", str(repo), "-c", "user.email=t@t",
-                 "-c", "user.name=t", "add", "-A"], check=True)
-            subprocess.run(
-                ["git", "-C", str(repo), "-c", "user.email=t@t",
-                 "-c", "user.name=t", "commit", "-q", "-m", "x"], check=True)
-            head = subprocess.run(
-                ["git", "-C", str(repo), "rev-parse", "HEAD"],
-                capture_output=True, text=True, check=True).stdout.strip()
-            # Clean at the expected commit passes.
-            self.assertEqual(
-                benchlib.verify_upstream_pin(repo, expected_commit=head), head)
-            # An ignored shared library inside the tree fails it.
-            (repo / "shadow.so").write_bytes(b"\x7fELF")
-            with self.assertRaises(ValueError):
-                benchlib.verify_upstream_pin(repo, expected_commit=head)
+                benchlib.verify_upstream_pin(tree)
 
     def test_git_checkout_at_wrong_commit_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -284,6 +233,17 @@ class ScriptGuardTests(unittest.TestCase):
         for name in ("run_vggt_omega.py", "run_openvgl.py", "compare.py"):
             text = self._read(f"scripts/{name}")
             self.assertNotIn("assert ", text, name)
+
+    def test_lock_is_hashable_and_vcs_free(self):
+        # pip --require-hashes refuses version-control lines, so the
+        # lock must hold only hashed entries; the one VCS dependency
+        # lives in its own file at a pinned commit.
+        lock = self._read("requirements.lock")
+        self.assertNotIn("git+", lock)
+        self.assertIn("--hash=sha256:", lock)
+        vcs = self._read("requirements-vcs.txt")
+        self.assertIn("git+https://github.com/facebookresearch/vggt-omega@", vcs)
+        self.assertNotIn("vggt-omega", self._read("requirements.lock"))
 
     def test_summary_writes_no_absolute_weights_path(self):
         text = self._read("scripts/run_openvgl.py")

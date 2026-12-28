@@ -107,6 +107,33 @@ class CompareGuardTests(unittest.TestCase):
             pts = compare.load_ply_points(path, 100, np.random.default_rng(0))
             self.assertEqual(len(pts), 100)
 
+    def test_make_media_load_uses_the_bounded_reader(self):
+        try:
+            import make_media
+        except ImportError:
+            self.skipTest("matplotlib is not installed here")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scene.ply"
+            n = 2000
+            header = (
+                "ply\nformat binary_little_endian 1.0\n"
+                f"element vertex {n}\n"
+                "property float x\nproperty float y\nproperty float z\n"
+                "property uchar red\nproperty uchar green\nproperty uchar blue\n"
+                "end_header\n"
+            ).encode()
+            rec = np.zeros(n, dtype=[("x", "<f4"), ("y", "<f4"), ("z", "<f4"),
+                                     ("r", "u1"), ("g", "u1"), ("b", "u1")])
+            rec["x"] = np.arange(n, dtype=np.float32)
+            path.write_bytes(header + rec.tobytes())
+            pts, rgb = make_media.load(path, 50)
+            self.assertEqual(len(pts), 50)
+            self.assertEqual(rgb.shape, (50, 3))
+            # A truncated body is refused before any sampling.
+            path.write_bytes(header + rec.tobytes()[:100])
+            with self.assertRaises(ValueError):
+                make_media.load(path, 50)
+
     def test_ply_load_rejects_a_truncated_body(self):
         compare = self._import_compare()
         with tempfile.TemporaryDirectory() as tmp:

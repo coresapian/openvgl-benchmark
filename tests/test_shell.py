@@ -8,9 +8,11 @@ and run for real under bash. Run from the repository root:
 """
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -30,6 +32,10 @@ STUB_SMI = """#!/bin/bash
 echo "stub-gpu, 0, 16384"
 echo 0
 exit 0
+"""
+
+SLOW_PYTHON = """#!/bin/bash
+sleep 60
 """
 
 
@@ -74,6 +80,42 @@ class BenchmarkShellTests(unittest.TestCase):
         self.assertIn("openvgl exit=0", log)
         self.assertTrue((base / "outputs" / "openvgl").is_dir())
         self.assertTrue((base / "outputs" / "vggt-omega").is_dir())
+
+    def test_term_signal_ends_the_run(self):
+        # A signal must end the run, not just reap the sampler and
+        # carry on: after SIGTERM the script exits 143 promptly and
+        # no later stage ever starts.
+        tmp = tempfile.mkdtemp(prefix="bench sig ")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        base = Path(tmp) / "bench sig"
+        (base / "scripts").mkdir(parents=True)
+        shutil.copy(ROOT / "scripts" / "run_benchmark.sh", base / "scripts")
+        bin_dir = Path(tmp) / "bin"
+        bin_dir.mkdir()
+        slow_py = bin_dir / "slow-python"
+        _write_executable(slow_py, SLOW_PYTHON)
+        _write_executable(bin_dir / "nvidia-smi", STUB_SMI)
+        env = dict(os.environ)
+        env["PATH"] = f"{bin_dir}:{env['PATH']}"
+        env["PYTHON"] = str(slow_py)
+        proc = subprocess.Popen(
+            ["bash", str(base / "scripts" / "run_benchmark.sh")],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        log = base / "logs" / "benchmark.log"
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            if log.exists() and "--- OpenVGL ---" in log.read_text():
+                break
+            time.sleep(0.2)
+        # Like a terminal: the signal goes to the whole group.
+        os.killpg(proc.pid, signal.SIGTERM)
+        returncode = proc.wait(timeout=30)
+        text = log.read_text()
+        self.assertEqual(returncode, 143)
+        self.assertNotIn("--- VGGT-Omega ---", text)
+        self.assertNotIn("BENCHMARK END", text)
 
     def test_sampler_is_reaped(self):
         # After a successful run no sampler process from this script

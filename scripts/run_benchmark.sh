@@ -37,8 +37,10 @@ sample() { # $1 = csv path
 peak() { awk -F, 'NR>1 && $2>m {m=$2} END {print m+0}' "$1"; }
 
 # The sampler is a background child: it is always killed AND waited
-# for, including when the script is interrupted, so it can never be
-# left running or left as a zombie.
+# for, so it can never be left running or left as a zombie. A signal
+# also ends the run: the trap reaps the sampler and then exits with
+# the signal's conventional code, instead of carrying on to the next
+# stage as a bare trap handler would.
 SAMPLER=""
 stop_sampler() {
   if [ -n "$SAMPLER" ]; then
@@ -47,7 +49,9 @@ stop_sampler() {
     SAMPLER=""
   fi
 }
-trap stop_sampler EXIT INT TERM
+trap stop_sampler EXIT
+trap 'stop_sampler; exit 130' INT
+trap 'stop_sampler; exit 143' TERM
 
 echo "--- OpenVGL ---"
 sample "$BASE/logs/openvgl-vram.csv" & SAMPLER=$!
