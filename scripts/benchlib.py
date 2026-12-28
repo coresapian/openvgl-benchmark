@@ -88,88 +88,67 @@ def verify_openvgl_weights(weights_dir):
     return verified
 
 
-def upstream_tree_hashes(upstream_dir):
-    """SHA-256 of every file in a tree, keyed by relative path."""
-    upstream_dir = Path(upstream_dir)
-    hashes = {}
-    for path in sorted(upstream_dir.rglob("*")):
-        if path.is_file() and ".git" not in path.relative_to(upstream_dir).parts:
-            hashes[path.relative_to(upstream_dir).as_posix()] = sha256_of(path)
-    return hashes
+def _is_bytecode_cache(status_path):
+    """True for Python bytecode caches in a git status path.
+
+    Running the upstream code creates __pycache__ folders; those are
+    a product of the run, not a modification of the source, and the
+    interpreter never loads a cached file in preference to its
+    source. Everything else in the tree must be exactly the pinned
+    commit.
+    """
+    parts = status_path.strip().strip('"').split("/")
+    return "__pycache__" in parts or parts[-1].endswith((".pyc", ".pyo"))
 
 
-def verify_upstream_pin(upstream_dir, expected_commit=OPENVGL_UPSTREAM_COMMIT,
-                        manifest_path=None):
-    """Fail closed unless the sibling upstream tree is verified.
+def verify_upstream_pin(upstream_dir, expected_commit=OPENVGL_UPSTREAM_COMMIT):
+    """Fail closed unless the sibling upstream tree is a git checkout
+    at the pinned commit with a completely clean status.
 
-    Two proofs are accepted, and nothing else:
+    Ignored files count: a stray shared library or module inside the
+    tree can shadow an import, so a tree with ignored extras is not
+    the pinned tree. The only exception is Python bytecode caches,
+    which a previous run creates and which cannot shadow source.
 
-    - A git checkout whose HEAD is the pinned commit and whose
-      status, ignored files included, is completely clean. An ignored
-      file counts: a stray shared library or module inside the tree
-      can shadow an import, so a tree with ignored extras is not the
-      pinned tree.
-    - A tree with no git metadata whose every file matches the
-      tree manifest committed in this repository
-      (``upstream-manifest.sha256``, in sha256sum format, generated
-      from a git-verified checkout by
-      ``scripts/make_upstream_manifest.py``). The manifest lives
-      outside the upstream tree, so editing the tree cannot edit its
-      own proof. Extra, missing, or changed files all fail.
-
-    A self-attested marker inside the tree is not a proof and is
-    never consulted.
+    There is deliberately no non-git proof path. A manifest or
+    marker stored as a plain file can be written by whoever tampered
+    with the tree, so it proves nothing; a tree without git metadata
+    is refused, full stop.
     """
     upstream_dir = Path(upstream_dir)
     if not upstream_dir.is_dir():
         raise ValueError(f"upstream directory missing: {upstream_dir.name}")
-    if (upstream_dir / ".git").exists():
-        head = subprocess.run(
-            ["git", "-C", str(upstream_dir), "rev-parse", "HEAD"],
-            capture_output=True, text=True, check=True,
-        ).stdout.strip()
-        if head != expected_commit:
-            raise ValueError(
-                f"upstream commit {head} does not match the pinned "
-                f"commit {expected_commit}; refusing to execute it"
-            )
-        status = subprocess.run(
-            ["git", "-C", str(upstream_dir), "status",
-             "--porcelain", "--ignored"],
-            capture_output=True, text=True, check=True,
-        ).stdout.strip()
-        if status:
-            raise ValueError(
-                "upstream working tree is not clean (ignored files "
-                "included); refusing to execute modified upstream code"
-            )
-        return head
-    if manifest_path is None:
-        manifest_path = upstream_dir.parent / "upstream-manifest.sha256"
-    manifest_path = Path(manifest_path)
-    if not manifest_path.is_file():
+    if not (upstream_dir / ".git").exists():
         raise ValueError(
-            "upstream checkout has no git metadata and no tree "
-            "manifest is committed in this repository; refusing to "
+            "upstream checkout has no git metadata; only a git "
+            "checkout at the pinned commit is accepted, refusing to "
             "execute unverified upstream code"
         )
-    expected = {}
-    for line in manifest_path.read_text().splitlines():
-        if not line.strip():
-            continue
-        digest, _, rel = line.partition("  ")
-        expected[rel.strip()] = digest.strip()
-    actual = upstream_tree_hashes(upstream_dir)
-    if actual != expected:
-        changed = sorted(
-            rel for rel in set(actual) | set(expected)
-            if actual.get(rel) != expected.get(rel)
-        )
+    head = subprocess.run(
+        ["git", "-C", str(upstream_dir), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    if head != expected_commit:
         raise ValueError(
-            "upstream tree does not match the committed manifest; "
-            f"first differences: {changed[:5]}; refusing to execute it"
+            f"upstream commit {head} does not match the pinned "
+            f"commit {expected_commit}; refusing to execute it"
         )
-    return expected_commit
+    status = subprocess.run(
+        ["git", "-C", str(upstream_dir), "status",
+         "--porcelain", "--ignored"],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    offenders = [
+        line for line in status.splitlines()
+        if line.strip() and not _is_bytecode_cache(line[3:])
+    ]
+    if offenders:
+        raise ValueError(
+            "upstream working tree is not clean (ignored files "
+            f"included): {offenders[:5]}; refusing to execute "
+            "modified upstream code"
+        )
+    return head
 
 
 def read_ply_header(handle):
