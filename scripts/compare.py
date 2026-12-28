@@ -16,12 +16,19 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from benchlib import PLY_RECORD_BYTES, check_range, read_ply_header  # noqa: E402
+from benchlib import check_ply_body_size, check_range, read_ply_header  # noqa: E402
+
+PLY_DTYPE = [("x", "<f4"), ("y", "<f4"), ("z", "<f4"),
+             ("r", "u1"), ("g", "u1"), ("b", "u1")]
 
 
 def umeyama(src, dst):
     """Sim(3) mapping src -> dst. Returns scale, R, t."""
     n = src.shape[0]
+    if n < 2:
+        raise ValueError(f"umeyama needs at least 2 points, got {n}")
+    if not (np.all(np.isfinite(src)) and np.all(np.isfinite(dst))):
+        raise ValueError("umeyama inputs must be finite (no NaN or infinity)")
     mu_s, mu_d = src.mean(0), dst.mean(0)
     xs, xd = src - mu_s, dst - mu_d
     cov = xd.T @ xs / n
@@ -31,7 +38,14 @@ def umeyama(src, dst):
         S[2, 2] = -1
     R = U @ S @ Vt
     var = (xs**2).sum() / n
+    if not np.isfinite(var) or var <= 0:
+        raise ValueError(
+            "umeyama source points are degenerate (zero or non-finite "
+            "variance); no scale can be computed"
+        )
     scale = float((D * np.diag(S)).sum() / var)
+    if not np.isfinite(scale) or scale <= 0:
+        raise ValueError(f"umeyama produced a non-finite or non-positive scale: {scale}")
     t = mu_d - scale * R @ mu_s
     return scale, R, t
 
@@ -41,26 +55,18 @@ def apply(p, scale, R, t):
 
 
 def load_ply_points(path, max_points, rng):
+    # Bounded header and capped vertex count first, then the body is
+    # memory-mapped, never loaded whole: when the cloud is larger
+    # than max_points, only the subsample is copied into memory, so
+    # allocation stays proportional to max_points, not to the file.
     with open(path, "rb") as f:
-        # Bounded header, capped vertex count, and only the bytes the
-        # header promises are read: a crafted PLY cannot make this
-        # reader scan or allocate without limit.
-        n = read_ply_header(f)
-        raw = f.read(n * PLY_RECORD_BYTES)
-        if len(raw) != n * PLY_RECORD_BYTES:
-            raise ValueError(
-                f"PLY body is {len(raw)} bytes but the header promises "
-                f"{n * PLY_RECORD_BYTES}"
-            )
-        data = np.frombuffer(
-            raw,
-            dtype=[("x", "<f4"), ("y", "<f4"), ("z", "<f4"),
-                   ("r", "u1"), ("g", "u1"), ("b", "u1")],
-            count=n,
-        )
+        n, header_bytes = read_ply_header(f)
+    check_ply_body_size(path, n, header_bytes)
+    data = np.memmap(path, dtype=PLY_DTYPE, mode="r", offset=header_bytes, shape=(n,))
+    if n > max_points:
+        idx = np.sort(rng.choice(n, max_points, replace=False))
+        data = data[idx]
     pts = np.stack([data["x"], data["y"], data["z"]], -1).astype(np.float64)
-    if len(pts) > max_points:
-        pts = pts[rng.choice(len(pts), max_points, replace=False)]
     return pts
 
 

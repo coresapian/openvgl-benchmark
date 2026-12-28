@@ -43,7 +43,7 @@ def main():
     args = ap.parse_args()
     check_range("long-side", args.long_side, 64, 4096)
     check_range("confidence", args.confidence, 0.0, 1.0)
-    verify_openvgl_weights(args.weights)
+    weight_hashes = verify_openvgl_weights(args.weights)
     args.out.mkdir(parents=True, exist_ok=True)
 
     t0 = time.time()
@@ -72,6 +72,7 @@ def main():
         "model": "OpenVGL",
         "upstream_commit": OPENVGL_UPSTREAM_COMMIT,
         "weights": args.weights.name,
+        "weights_sha256": weight_hashes,
         "n_images": int(images.shape[0]),
         "image_shape_hwc": list(images.shape[1:]),
         "long_side": args.long_side,
