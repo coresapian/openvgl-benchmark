@@ -1,5 +1,13 @@
 weights/
+inputs/
+outputs/
+logs/
+upstream/
 *.safetensors
+*.pt
 *.ply
 *.npz
+*.log
+.env
+.env.*
 __pycache__/

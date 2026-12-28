@@ -9,6 +9,7 @@ Run where the benchmark outputs live; set BENCH_DIR to the run folder.
 """
 import json
 import os
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -29,12 +30,11 @@ MODELS = [
 
 
 def load(path, n):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from benchlib import read_ply_header
+
     with open(path, "rb") as f:
-        header = b""
-        while not header.endswith(b"end_header\n"):
-            header += f.read(1)
-        text = header.decode()
-        count = int([l for l in text.splitlines() if l.startswith("element vertex")][0].split()[-1])
+        count = read_ply_header(f)
         dt = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4"),
                        ("r", "u1"), ("g", "u1"), ("b", "u1")])
         data = np.fromfile(f, dtype=dt, count=count)

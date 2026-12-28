@@ -9,10 +9,14 @@ completeness, not accuracy:
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 from scipy.spatial import cKDTree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from benchlib import PLY_RECORD_BYTES, check_range, read_ply_header  # noqa: E402
 
 
 def umeyama(src, dst):
@@ -37,16 +41,19 @@ def apply(p, scale, R, t):
 
 
 def load_ply_points(path, max_points, rng):
-    import struct
-
     with open(path, "rb") as f:
-        header = b""
-        while not header.endswith(b"end_header\n"):
-            header += f.read(1)
-        text = header.decode()
-        n = int([l for l in text.splitlines() if l.startswith("element vertex")][0].split()[-1])
+        # Bounded header, capped vertex count, and only the bytes the
+        # header promises are read: a crafted PLY cannot make this
+        # reader scan or allocate without limit.
+        n = read_ply_header(f)
+        raw = f.read(n * PLY_RECORD_BYTES)
+        if len(raw) != n * PLY_RECORD_BYTES:
+            raise ValueError(
+                f"PLY body is {len(raw)} bytes but the header promises "
+                f"{n * PLY_RECORD_BYTES}"
+            )
         data = np.frombuffer(
-            f.read(),
+            raw,
             dtype=[("x", "<f4"), ("y", "<f4"), ("z", "<f4"),
                    ("r", "u1"), ("g", "u1"), ("b", "u1")],
             count=n,
@@ -64,13 +71,17 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--max-points", type=int, default=200_000)
     args = ap.parse_args()
+    check_range("max-points", args.max_points, 1, 10_000_000)
     rng = np.random.default_rng(0)
 
     ov_sum = json.loads((args.openvgl / "summary.json").read_text())
     vg_sum = json.loads((args.vggt / "summary.json").read_text())
     ov_c = np.array(ov_sum["camera_centers"], dtype=np.float64)
     vg_c = np.array(vg_sum["camera_centers"], dtype=np.float64)
-    assert ov_c.shape == vg_c.shape, (ov_c.shape, vg_c.shape)
+    if ov_c.shape != vg_c.shape:
+        raise ValueError(
+            f"camera center shapes differ: {ov_c.shape} vs {vg_c.shape}"
+        )
 
     scale, R, t = umeyama(ov_c, vg_c)
     aligned_c = apply(ov_c, scale, R, t)

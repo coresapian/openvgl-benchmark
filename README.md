@@ -67,7 +67,7 @@ The one open finding: nearly every OpenVGL point sits close to a VGGT-Omega poin
 
 ## Reproduce
 
-Clone the upstream OpenVGL code into `upstream/`, download the v1.0.2 weights into `weights/` and verify them against the release SHA256SUMS, and place the 54 keyframes in `inputs/room-54/`. Weights and scene data stay local and are never committed to this repository.
+Clone the upstream OpenVGL code into `upstream/` at the pinned commit recorded in `scripts/benchlib.py` (the harness refuses any other commit or a dirty tree), download the v1.0.2 weights into `weights/` (their SHA-256 hashes are pinned in the same file and checked on every run), and place the 54 keyframes in `inputs/room-54/`. The VGGT-Omega checkpoint is pinned by revision and SHA-256, is loaded with pickle code execution disabled, and is read from the local Hugging Face cache by default: set `HF_HUB_OFFLINE=0` once, explicitly, for a first download. Install dependencies from the pinned `requirements.txt`. Weights and scene data stay local and are never committed to this repository.
 
 ```bash
 bash scripts/run_benchmark.sh

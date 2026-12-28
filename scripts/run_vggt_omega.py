@@ -9,11 +9,23 @@ Saves:
 """
 import argparse
 import json
+import os
+import sys
 import time
 from pathlib import Path
 
 import numpy as np
 import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from benchlib import (  # noqa: E402
+    VGGT_FILENAME,
+    VGGT_REPO,
+    VGGT_REVISION,
+    VGGT_SHA256,
+    check_range,
+    load_checkpoint_safely,
+)
 
 
 def main():
@@ -22,6 +34,7 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--conf-threshold", type=float, default=1.0)
     args = ap.parse_args()
+    check_range("conf-threshold", args.conf_threshold, 0.0, 1000.0)
     args.out.mkdir(parents=True, exist_ok=True)
 
     from huggingface_hub import hf_hub_download
@@ -30,14 +43,25 @@ def main():
     from vggt_omega.utils.pose_enc import encoding_to_camera
 
     paths = [str(p) for p in sorted(args.images.glob("frame_*.jpg"))]
-    assert len(paths) >= 2, paths
+    if len(paths) < 2:
+        raise ValueError(f"need at least 2 frame_*.jpg images, found {len(paths)}")
 
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
     t0 = time.time()
     model = VGGTOmega().to("cuda").eval()
-    ckpt = hf_hub_download("facebook/VGGT-Omega", "vggt_omega_1b_512.pt")
-    model.load_state_dict(torch.load(ckpt, map_location="cpu"))
+    # Pinned revision, offline by default: the checkpoint must already
+    # be in the local Hugging Face cache unless HF_HUB_OFFLINE=0 is set
+    # explicitly for a first download. The downloaded file is verified
+    # against the pinned SHA-256 and loaded with weights_only=True, so
+    # a compromised checkpoint cannot execute pickle code.
+    ckpt = hf_hub_download(
+        VGGT_REPO,
+        VGGT_FILENAME,
+        revision=VGGT_REVISION,
+        local_files_only=os.environ.get("HF_HUB_OFFLINE", "1") != "0",
+    )
+    model.load_state_dict(load_checkpoint_safely(ckpt, VGGT_SHA256))
     t_load = time.time() - t0
 
     images = load_and_preprocess_images(paths, image_resolution=512).to("cuda")
@@ -109,7 +133,9 @@ def main():
 
     summary = {
         "model": "VGGT-Omega",
-        "checkpoint": "facebook/VGGT-Omega vggt_omega_1b_512.pt",
+        "checkpoint": f"{VGGT_REPO} {VGGT_FILENAME}",
+        "checkpoint_revision": VGGT_REVISION,
+        "checkpoint_sha256": VGGT_SHA256,
         "n_images": int(S),
         "image_resolution": 512,
         "model_load_seconds": round(t_load, 3),
