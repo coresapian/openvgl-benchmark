@@ -20,12 +20,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from benchlib import (  # noqa: E402
     OPENVGL_UPSTREAM_COMMIT,
     check_range,
+    clean_upstream_caches,
     verify_openvgl_weights,
     verify_upstream_pin,
 )
 
 # The upstream code is executed, so it is verified before any of it is
-# imported: pinned commit, clean tree, pinned weight hashes.
+# imported: pinned commit, clean tree, pinned weight hashes. Bytecode
+# caches are deleted first (a crafted cache can shadow its source),
+# and this process writes no new ones.
+sys.dont_write_bytecode = True
+clean_upstream_caches(UPSTREAM)
 verify_upstream_pin(UPSTREAM)
 sys.path.insert(0, str(UPSTREAM))
 

@@ -10,6 +10,10 @@
 #   pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
 torch==2.6.0
 numpy==1.26.4
+# opencv is a dependency of the vggt-omega package. It is pinned
+# here, in the hashed set, so the version-control install step can
+# run with --no-deps and never resolve anything unpinned.
+opencv-python==4.11.0.86
 scipy==1.15.2
 safetensors==0.5.3
 Pillow==11.1.0

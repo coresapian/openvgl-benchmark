@@ -19,6 +19,10 @@ BASE=$(cd "$(dirname "$0")/.." && pwd)
 PY=${PYTHON:-python3}
 SCENE="$BASE/inputs/room-54"
 export HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+# No bytecode caches are written anywhere in a run: a cache inside
+# the upstream tree would fail its cleanliness proof on the next run,
+# and a crafted one can shadow its source file.
+export PYTHONDONTWRITEBYTECODE=1
 
 mkdir -p "$BASE/outputs/openvgl" "$BASE/outputs/vggt-omega" "$BASE/logs"
 LOG="$BASE/logs/benchmark.log"

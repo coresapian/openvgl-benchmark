@@ -110,6 +110,10 @@ class PlyHeaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             benchlib.read_ply_header(io.BytesIO(blob))
 
+    def test_zero_vertices_rejected(self):
+        with self.assertRaises(ValueError):
+            benchlib.read_ply_header(io.BytesIO(self._header(0)))
+
     def test_unterminated_header_rejected(self):
         with self.assertRaises(ValueError):
             benchlib.read_ply_header(io.BytesIO(b"ply\nformat ascii 1.0\n"))
@@ -151,6 +155,99 @@ class UpstreamPinTests(unittest.TestCase):
                 f"{digest}  infer.py\n")
             with self.assertRaises(ValueError):
                 benchlib.verify_upstream_pin(tree)
+
+    def _clean_repo(self, tmp):
+        repo = Path(tmp) / "upstream"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        (repo / ".gitignore").write_text("*.so\n")
+        (repo / "a.py").write_text("x = 1\n")
+        (repo / "pkg").mkdir()
+        (repo / "pkg" / "m.py").write_text("y = 2\n")
+        subprocess.run(
+            ["git", "-C", str(repo), "-c", "user.email=t@t",
+             "-c", "user.name=t", "add", "-A"], check=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "-c", "user.email=t@t",
+             "-c", "user.name=t", "commit", "-q", "-m", "x"], check=True)
+        head = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"],
+            capture_output=True, text=True, check=True).stdout.strip()
+        return repo, head
+
+    def test_clean_git_checkout_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, head = self._clean_repo(tmp)
+            self.assertEqual(
+                benchlib.verify_upstream_pin(repo, expected_commit=head), head)
+
+    def test_ignored_shadow_library_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, head = self._clean_repo(tmp)
+            (repo / "shadow.so").write_bytes(b"\x7fELF")
+            with self.assertRaises(ValueError):
+                benchlib.verify_upstream_pin(repo, expected_commit=head)
+
+    def test_bytecode_cache_fails_until_cleaned(self):
+        # No cache exemption: a planted .pyc fails the proof. The
+        # cleaning step deletes it, and only then does the tree pass.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, head = self._clean_repo(tmp)
+            cache = repo / "__pycache__"
+            cache.mkdir()
+            (cache / "a.cpython-312.pyc").write_bytes(b"crafted")
+            with self.assertRaises(ValueError):
+                benchlib.verify_upstream_pin(repo, expected_commit=head)
+            removed = benchlib.clean_upstream_caches(repo)
+            self.assertGreaterEqual(removed, 1)
+            self.assertFalse((cache / "a.cpython-312.pyc").exists())
+            self.assertEqual(
+                benchlib.verify_upstream_pin(repo, expected_commit=head), head)
+
+    def test_assume_unchanged_edit_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, head = self._clean_repo(tmp)
+            subprocess.run(
+                ["git", "-C", str(repo), "update-index",
+                 "--assume-unchanged", "a.py"], check=True)
+            (repo / "a.py").write_text("x = 'tampered'\n")
+            # git status looks clean; the proof must not.
+            with self.assertRaises(ValueError):
+                benchlib.verify_upstream_pin(repo, expected_commit=head)
+
+    def test_skip_worktree_edit_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, head = self._clean_repo(tmp)
+            subprocess.run(
+                ["git", "-C", str(repo), "update-index",
+                 "--skip-worktree", "a.py"], check=True)
+            (repo / "a.py").write_text("x = 'tampered'\n")
+            with self.assertRaises(ValueError):
+                benchlib.verify_upstream_pin(repo, expected_commit=head)
+
+    def test_tracked_symlink_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, head = self._clean_repo(tmp)
+            (repo / "linkpkg").symlink_to("/etc")
+            subprocess.run(
+                ["git", "-C", str(repo), "add", "linkpkg"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "-c", "user.email=t@t",
+                 "-c", "user.name=t", "commit", "-q", "-m", "link"],
+                check=True)
+            head = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                capture_output=True, text=True, check=True).stdout.strip()
+            with self.assertRaises(ValueError):
+                benchlib.verify_upstream_pin(repo, expected_commit=head)
+
+    def test_empty_extra_directory_rejected(self):
+        # git status cannot see an empty directory at all.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, head = self._clean_repo(tmp)
+            (repo / "pkg" / "newnamespace").mkdir()
+            with self.assertRaises(ValueError):
+                benchlib.verify_upstream_pin(repo, expected_commit=head)
 
     def test_git_checkout_at_wrong_commit_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -241,7 +338,9 @@ class ScriptGuardTests(unittest.TestCase):
         lock = self._read("requirements.lock")
         self.assertNotIn("git+", lock)
         self.assertIn("--hash=sha256:", lock)
+        self.assertIn("opencv-python==4.11.0.86", lock)
         vcs = self._read("requirements-vcs.txt")
+        self.assertIn("--no-deps", vcs)
         self.assertIn("git+https://github.com/facebookresearch/vggt-omega@", vcs)
         self.assertNotIn("vggt-omega", self._read("requirements.lock"))
 
