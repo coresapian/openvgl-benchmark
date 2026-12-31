@@ -1,15 +1,42 @@
-# OpenVGL vs VGGT-Omega — 16 GB Benchmark
+<p align="center">
+  <img src="assets/hero.png" alt="OpenVGL and VGGT-Omega point clouds of the same room, real colors" width="100%">
+</p>
 
-**Does OpenVGL, the December 2026 feed-forward geometry model from Cornell and Carnegie Mellon University, actually fit and run on a single 16 GB consumer graphics card — and how does it compare with VGGT-Omega on the same photographs?**
+<p align="center"><em>The same 54 photographs, rebuilt by each model. Real point colors from each model's own output file.</em></p>
 
-Measured answer: yes, it fits at 54 frames, with 751 MiB to spare. It uses more memory and runs slower than VGGT-Omega on identical input, and the two reconstructions agree closely on camera trajectory and surface shape. Full numbers below.
+<h1 align="center">OpenVGL vs VGGT-Omega — 16 GB Benchmark</h1>
 
+<p align="center"><strong>Does OpenVGL actually fit and run on a single 16 GB consumer graphics card — and what does it cost next to VGGT-Omega on the same photographs?</strong></p>
 
-![OpenVGL and VGGT-Omega point clouds of the same room, real colors](assets/hero.png)
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MITNC--1.0-111827?style=flat-square" alt="License: MITNC-1.0">
+  <img src="https://img.shields.io/badge/Python-3.12-111827?style=flat-square" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/one_card-16_GB-d97706?style=flat-square" alt="One 16 GB graphics card">
+  <img src="https://img.shields.io/badge/frames_measured-54-d97706?style=flat-square" alt="54 frames measured">
+</p>
 
-*The same 54 photographs, rebuilt by each model. Real point colors from each model's own output file.*
+<p align="center">
+  <a href="#key-results">Scoreboard</a> ·
+  <a href="#what-this-benchmark-measures">What it measures</a> ·
+  <a href="#method-in-brief">Method</a> ·
+  <a href="#reproduce">Reproduce</a> ·
+  <a href="RESULT.md">Full record</a>
+</p>
+
+OpenVGL is the December 2026 feed-forward geometry model from Cornell and Carnegie Mellon University. This repository is a measurement, not a pitch: both models ran alone on the same card, back to back, on identical input files, with whole-card memory sampled once per second for the full run.
+
+> **Verdict:** yes, OpenVGL fits at 54 frames, with 751 MiB to spare. It uses more memory and runs slower than VGGT-Omega on identical input, and the two reconstructions agree closely on camera trajectory and surface shape.
+
+## The short version
+
+- **It fits — barely.** Whole-card peak was **15,629 MiB of 16,380 MiB** at 54 frames.
+- **VGGT-Omega is lighter here.** Its whole-card peak on the same frames was **11,757 MiB**.
+- **They mostly see the same room.** Median camera-position difference after alignment was **0.0227 units**, against a path length of about 1.9 units.
+- **One question stays open.** A substantial set of VGGT-Omega points has no OpenVGL counterpart; without ground truth, this test cannot say whether those points are real surface or floaters. See [what this benchmark does not measure](#what-it-does-not-measure).
 
 ![Rotating view of both point clouds](assets/turntable.gif)
+
+*Both reconstructions, turning. Same input, two models, no cherry-picked angle.*
 
 ## Key results
 
@@ -75,6 +102,10 @@ bash scripts/run_benchmark.sh
 
 The recorded run used a conda environment with PyTorch 2.6.0+cu124 and the VGGT-Omega package installed. OpenVGL's own requirements (torch 2.5 or later, safetensors, numpy, Pillow, einops) are a subset of it.
 
+## Where this stands
+
+One scene, one recorded run (2026-12-17), 54 frames. That is enough to answer the fit question for this input and not much more: the frame count at which OpenVGL runs out of memory on this card is untested, and there is no ground truth for this scene, so nothing here ranks the two models on accuracy. The complete record, caveats included, is in [RESULT.md](RESULT.md).
+
 ## Sources
 
 - OpenVGL paper: *Multi-view Pre-training Enables Efficient Visual Geometry Learning*, arXiv:2612.27228
@@ -92,3 +123,7 @@ The benchmark harness and documents in this repository are original work in this
 - [Documentation rules](./docs/DOCUMENTATION_RULES.md)
 - [Agent handbook](./AGENTS.md)
 - [Changelog](./CHANGELOG.md)
+
+---
+
+*A coresapian inc. benchmark. Numbers first, caveats attached.*

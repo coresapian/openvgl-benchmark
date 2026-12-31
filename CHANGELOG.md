@@ -6,6 +6,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+- README landing-page pass: centered hero, verdict and short-version sections, truthful badges, section navigation, and an explicit status section; all measured content and caveats kept.
+
 - Audit round 4: the upstream proof loses its bytecode-cache exemption (caches are deleted before verification and runs write none) and gains assume-unchanged and skip-worktree flag checks, a symlink walk, and an extra-directory check for folders git status cannot see; opencv-python is pinned into the hashed lock, the version-control step is documented and tested as --no-deps, and the lock states its platform; a zero-vertex PLY is refused cleanly; the sampler test now proves the sampler stops writing after a signal.
 
 - Audit round 3: the shell trap on INT and TERM now exits the run instead of continuing to the next stage, with a signal test; the hashed install is split so requirements.lock holds only hashable entries and vggt-omega lives in requirements-vcs.txt at its pinned commit; the non-git upstream proof path is dropped entirely (git checkout only, bytecode caches excepted); make_media memory-maps its PLY input and its module-level work moved into main().
