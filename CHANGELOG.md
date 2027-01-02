@@ -6,6 +6,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+- README media regenerated at full quality from the recorded outputs (2027-01-02): every point drawn (1,571,055 OpenVGL and 14,266,368 VGGT-Omega, drawn equals source in the hero, both previews, and every turntable frame), 2560 px lossless PNG masters, 2560x1122 30 fps FFV1 mathematically lossless turntable master generated beside the labeled 1280x561 25 fps GIF distribution copy, and counts, roles, settings, sizes, and SHA-256 hashes refreshed in assets/media.manifest.json. Media regeneration now records the tracked README banner in the manifest instead of dropping it.
+
 - README identity and chart colours to brand bible v1.1: Screen banner with the double-triangle mark and lockup, badges on Abyss, and the memory/speed chart regenerated losslessly at 2560x972 in Paper tokens (Deep Rust and Muted on Warm Paper, Signal limit line) with the same data and geometry.
 
 
