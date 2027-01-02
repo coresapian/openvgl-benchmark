@@ -124,8 +124,20 @@
       "tracked_path": "assets/memory-chart.png",
       "committed": true,
       "settings": "whole-card peak memory from logs/openvgl-vram.csv and logs/vggt-vram.csv (max used_mib); load + inference seconds from the summary files, inference-only note on chart",
-      "bytes": 71677,
-      "sha256": "ee2433bd68f4b933a1f0a98a6c87d136a1fb1d92bcc605fba38728b7a2d23c74"
+      "bytes": 71306,
+      "sha256": "7c271dd1f176dfa0c4017e3d0a4992d8ffe0152475dc7e6edb4fcd601a46470f"
+    },
+    "readme-banner.png": {
+      "role": "master",
+      "lossless": true,
+      "codec": "png",
+      "bytes": 125287,
+      "sha256": "69ce3bed9d11a2cf3b1a28cf6912c71dd5c5a35807a9f7091ead791aba176e25",
+      "width": 2560,
+      "height": 800,
+      "tracked_path": "assets/readme-banner.png",
+      "committed": true,
+      "settings": "brand bible v1.1 Screen banner, double-triangle mark and lockup, lossless PNG master"
     }
   },
   "chart": {

@@ -6,6 +6,9 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+- README identity and chart colours to brand bible v1.1: Screen banner with the double-triangle mark and lockup, badges on Abyss, and the memory/speed chart regenerated losslessly at 2560x972 in Paper tokens (Deep Rust and Muted on Warm Paper, Signal limit line) with the same data and geometry.
+
+
 ### Fixed
 
 - Check-work sweep: exact full-cloud agreement metrics replace the 200,000-point sampled upper bounds (OpenVGL to VGGT-Omega median 0.0032, reverse median 0.0148, 90th percentile 0.5988); graphics card corrected to NVIDIA GeForce RTX 4060 Ti; speed compared like for like (load + inference 16.6 s against 29.3 s, inference only 15.5 s against 11.6 s); sampled-peak labeling on whole-card memory; camera path quantities named correctly (first-to-last 1.96, path length 3.00). Media regenerated with correct vertical orientation, labels in a band above each panel so no point is painted over, previews regenerated every-point in real colors at 2560x1036 with manifest entries, GIF distribution copy at exactly 25 fps, measured manifest with source hashes and tool versions, atomic outputs, and a manifest-versus-tracked-assets test. AGENTS.md test information corrected; documentation rules gained a measurement-media carve-out.

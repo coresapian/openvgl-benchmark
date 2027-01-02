@@ -403,7 +403,7 @@ def make_chart(path, memory_mib, seconds, inference_seconds=None):
         inference_seconds = _validate_pair(
             "inference_seconds", inference_seconds, math.inf)
     width, height = WIDTH, CHART_HEIGHT
-    img = Image.new("RGB", (width, height), (255, 255, 255))
+    img = Image.new("RGB", (width, height), (247, 238, 220))
     d = ImageDraw.Draw(img)
     title_f, label_f, value_f = _font(38), _font(34), _font(38)
     tick_f, note_f = _font(30), _font(30)
@@ -414,28 +414,31 @@ def make_chart(path, memory_mib, seconds, inference_seconds=None):
         ("Load + inference time, 54 frames (lower is better)",
          "Seconds", seconds, 35.0, "{:,.1f}", None),
     ]
-    colors = [(179, 85, 46), (46, 109, 179)]
+    # Brand bible v1.1 Paper tokens: Deep Rust and Muted on
+    # Warm Paper. Value labels are Warm Paper (8.15:1 and
+    # 5.93:1); the limit line is Signal, signal only.
+    colors = [(123, 46, 5), (117, 84, 51)]
     names = ["OpenVGL", "VGGT-Omega"]
     for i, (title, ylabel, values, ymax, fmt, limit) in enumerate(panels):
         x0 = 150 + i * (width // 2)
         x1 = x0 + width // 2 - 270
         top, bottom = 150, height - 172
-        d.text(((x0 + x1) // 2, 55), title, fill=(0, 0, 0),
+        d.text(((x0 + x1) // 2, 55), title, fill=(57, 34, 15),
                font=title_f, anchor="ma")
-        d.text((x0, 105), ylabel, fill=(60, 60, 60), font=label_f)
+        d.text((x0, 105), ylabel, fill=(117, 84, 51), font=label_f)
         for tick in (0, ymax / 2, ymax):
             ty = bottom - (bottom - top) * tick / ymax
-            d.line([x0, ty, x1, ty], fill=(225, 225, 225), width=2)
-            d.text((x0 - 12, ty), fmt.format(tick), fill=(60, 60, 60),
+            d.line([x0, ty, x1, ty], fill=(229, 212, 181), width=2)
+            d.text((x0 - 12, ty), fmt.format(tick), fill=(117, 84, 51),
                    font=tick_f, anchor="rm")
-        d.line([x0, bottom, x1, bottom], fill=(0, 0, 0), width=3)
-        d.line([x0, top, x0, bottom], fill=(0, 0, 0), width=3)
+        d.line([x0, bottom, x1, bottom], fill=(57, 34, 15), width=3)
+        d.line([x0, top, x0, bottom], fill=(57, 34, 15), width=3)
         if limit is not None:
             ly = bottom - (bottom - top) * limit[0] / ymax
             for x in range(x0, x1, 28):
-                d.line([x, ly, min(x + 16, x1), ly], fill=(200, 0, 0),
+                d.line([x, ly, min(x + 16, x1), ly], fill=(201, 75, 50),
                        width=3)
-            d.text((x0 + 8, ly - 48), limit[1], fill=(200, 0, 0),
+            d.text((x0 + 8, ly - 48), limit[1], fill=(201, 75, 50),
                    font=label_f)
         slot = (x1 - x0) // 2
         for j, (name, value) in enumerate(zip(names, values)):
@@ -445,17 +448,17 @@ def make_chart(path, memory_mib, seconds, inference_seconds=None):
             d.rectangle([bx0, by, bx1, bottom], fill=colors[j])
             if bottom - by >= 70:
                 d.text(((bx0 + bx1) // 2, by + 16), fmt.format(value),
-                       fill=(255, 255, 255), font=value_f, anchor="ma")
+                       fill=(247, 238, 220), font=value_f, anchor="ma")
             else:
                 d.text(((bx0 + bx1) // 2, by - 52), fmt.format(value),
-                       fill=(0, 0, 0), font=value_f, anchor="ma")
+                       fill=(57, 34, 15), font=value_f, anchor="ma")
             d.text(((bx0 + bx1) // 2, bottom + 18), name,
-                   fill=(0, 0, 0), font=label_f, anchor="ma")
+                   fill=(57, 34, 15), font=label_f, anchor="ma")
         if i == 1 and inference_seconds is not None:
             note = (f"inference only: OpenVGL "
                     f"{inference_seconds[0]:.1f} s, VGGT-Omega "
                     f"{inference_seconds[1]:.1f} s")
-            d.text(((x0 + x1) // 2, bottom + 78), note, fill=(60, 60, 60),
+            d.text(((x0 + x1) // 2, bottom + 78), note, fill=(117, 84, 51),
                    font=note_f, anchor="ma")
     _save_image_atomic(img, path)
     return path

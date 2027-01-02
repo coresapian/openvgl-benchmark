@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="assets/readme-banner.png" alt="openvgl-benchmark — coresapian inc." width="100%">
+</p>
+
+<p align="center">
   <img src="assets/hero.png" alt="OpenVGL and VGGT-Omega point clouds of the same room, every point rasterized, real colors, lossless PNG master" width="100%">
 </p>
 
@@ -9,10 +13,10 @@
 <p align="center"><strong>Does OpenVGL actually fit and run on a single 16 GB consumer graphics card — and what does it cost next to VGGT-Omega on the same photographs?</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/license-MITNC--1.0-111827?style=flat-square" alt="License: MITNC-1.0">
-  <img src="https://img.shields.io/badge/Python-3.12-111827?style=flat-square" alt="Python 3.12">
-  <img src="https://img.shields.io/badge/one_card-16_GB-d97706?style=flat-square" alt="One 16 GB graphics card">
-  <img src="https://img.shields.io/badge/frames_measured-54-d97706?style=flat-square" alt="54 frames measured">
+  <img src="https://img.shields.io/badge/license-MITNC--1.0-FF7A18?style=flat-square&labelColor=090704" alt="License: MITNC-1.0">
+  <img src="https://img.shields.io/badge/Python-3.12-FFB45F?style=flat-square&labelColor=090704" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/one_card-16_GB-FF7A18?style=flat-square&labelColor=090704" alt="One 16 GB graphics card">
+  <img src="https://img.shields.io/badge/frames_measured-54-FFB45F?style=flat-square&labelColor=090704" alt="54 frames measured">
 </p>
 
 <p align="center">
@@ -53,7 +57,7 @@ One scene, 54 real keyframes at 1920x1080 from a single room walkthrough. Both m
 | Points kept after confidence filtering | 1,571,055 at threshold 0.5 | 14,266,368 at threshold 1.0 |
 | Camera trajectory agreement | Median position difference 0.0227 units after alignment | Shared measure; first-to-last distance 1.96 units, path length 3.00 units |
 
-![Measured memory and speed, lossless PNG master](assets/memory-chart.png)
+![Measured memory and speed: sampled whole-card peak 15,629 MiB for OpenVGL against the 16,380 MiB card limit and 11,757 MiB for VGGT-Omega; load plus inference 16.6 s against 29.3 s, inference only 15.5 s against 11.6 s](assets/memory-chart.png)
 
 *Whole-card sampled peak memory (1-second sampler) and load + inference time, 2560x972 lossless PNG master. Inference only: OpenVGL 15.5 s, VGGT-Omega 11.6 s.*
 
