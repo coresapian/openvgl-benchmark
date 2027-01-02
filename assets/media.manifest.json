@@ -1,0 +1,57 @@
+{
+  "representation": "point cloud",
+  "models": {
+    "OpenVGL": {
+      "source_points": 1571055,
+      "drawn_points": 1571055
+    },
+    "VGGT-Omega": {
+      "source_points": 14266368,
+      "drawn_points": 14266368
+    }
+  },
+  "outputs": {
+    "hero.png": {
+      "role": "master",
+      "lossless": true,
+      "codec": "png",
+      "width": 2560,
+      "height": 980,
+      "bytes": 948167,
+      "sha256": "8147e2e3e4f2f8da22625d7c87fa48d424ff91b0c99d89af7cb2041888ce2eca"
+    },
+    "turntable.master.mkv": {
+      "role": "master",
+      "lossless": true,
+      "codec": "ffv1",
+      "width": 2560,
+      "height": 1066,
+      "fps": 30,
+      "frames": 360,
+      "bytes": 128282847,
+      "sha256": "175f9d4f45d9e1cffbe5b91c01c4d520312b0c5403dd7ee4c96354a2b21dd7ee"
+    },
+    "turntable.distribution.gif": {
+      "role": "distribution",
+      "lossless": false,
+      "codec": "gif",
+      "width": 1280,
+      "height": 533,
+      "fps": 30,
+      "frames": 360,
+      "settings": "scale=1280 lanczos, palettegen max_colors=256, paletteuse dither=none, from turntable.master.mkv",
+      "note": "README copy only; judge from turntable.master.mkv",
+      "bytes": 15039769,
+      "sha256": "6963133ceeaa2bddd571dd1c6bfa4f06d78a7f8acb6bd8792b652bcc72062d59"
+    },
+    "memory-chart.png": {
+      "role": "master",
+      "lossless": true,
+      "codec": "png",
+      "width": 2560,
+      "height": 972,
+      "bytes": 52599,
+      "sha256": "079235ae7f6918ab8f0cd0fc7f62e0e9fa13fddb6f377e63d751705884cf7272"
+    }
+  }
+}

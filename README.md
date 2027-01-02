@@ -2,7 +2,7 @@
   <img src="assets/hero.png" alt="OpenVGL and VGGT-Omega point clouds of the same room, real colors" width="100%">
 </p>
 
-<p align="center"><em>The same 54 photographs, rebuilt by each model. Real point colors from each model's own output file.</em></p>
+<p align="center"><em>The same 54 photographs, rebuilt by each model. Every point drawn (1,571,055 OpenVGL and 14,266,368 VGGT-Omega), real point colors from each model's own output file, 2560 px lossless PNG master.</em></p>
 
 <h1 align="center">OpenVGL vs VGGT-Omega — 16 GB Benchmark</h1>
 
@@ -34,9 +34,9 @@ OpenVGL is the December 2026 feed-forward geometry model from Cornell and Carneg
 - **They mostly see the same room.** Median camera-position difference after alignment was **0.0227 units**, against a path length of about 1.9 units.
 - **One question stays open.** A substantial set of VGGT-Omega points has no OpenVGL counterpart; without ground truth, this test cannot say whether those points are real surface or floaters. See [what this benchmark does not measure](#what-it-does-not-measure).
 
-![Rotating view of both point clouds](assets/turntable.gif)
+![Rotating view of both point clouds, labelled lossy distribution copy](assets/turntable.distribution.gif)
 
-*Both reconstructions, turning, every point drawn (1,571,055 OpenVGL and 14,266,368 VGGT-Omega). Same input, two models, no cherry-picked angle. This GIF is a labelled lossy distribution copy; scripts/make_media.py writes the 2560 px, 30 fps FFV1 lossless master (turntable.master.mkv) beside it, with counts in media.manifest.json.*
+*Both reconstructions, turning, every point drawn in every frame (1,571,055 OpenVGL and 14,266,368 VGGT-Omega). Same input, two models, no cherry-picked angle. This GIF is a labelled lossy distribution copy (1280 px, 30 fps, palette); judge quality from the 2560x1066, 30 fps FFV1 mathematically lossless master (turntable.master.mkv) that scripts/make_media.py writes beside it in media/. Counts, roles, settings, sizes, and SHA-256 hashes are recorded in [assets/media.manifest.json](assets/media.manifest.json).*
 
 ## Key results
 
@@ -87,10 +87,10 @@ The one open finding: nearly every OpenVGL point sits close to a VGGT-Omega poin
 | `scripts/run_vggt_omega.py` | VGGT-Omega alone, mirroring a previously validated pipeline stage exactly: same checkpoint, 512 preprocessing, same code path. |
 | `scripts/compare.py` | Alignment and agreement metrics between the two output folders. |
 | `scripts/run_benchmark.sh` | The full run: samplers, both models, comparison. |
-| `scripts/make_media.py` | Renders the images in `assets/` from the recorded output files. |
+| `scripts/make_media.py` | Renders the media in `assets/` from the recorded output files: every point drawn, 2560 px lossless PNG masters, a 2560x1066 30 fps FFV1 lossless turntable master in `media/`, and the labelled GIF distribution copy. |
 | `RESULT.md` | The complete measured record of the first run, 2026-12-17. |
 | `results/` | Agreement numbers and preview renders from that run. |
-| `assets/` | README images, all rendered from the recorded outputs. |
+| `assets/` | README media and its manifest, all rendered from the recorded outputs. The FFV1 turntable master is generated into `media/` beside the distribution copy and is not committed (128,282,847 bytes, above the 100 MB hosting file limit); its size and SHA-256 are in the manifest. |
 
 ## Reproduce
 
