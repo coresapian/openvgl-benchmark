@@ -1,29 +1,38 @@
 {
-  "scene": "room-54 (54 real keyframes, 1920x1080, brown house walkthrough)",
+  "scene": "room-54 (54 real keyframes, 1920x1080, room walkthrough)",
   "ground_truth": "none; agreement and completeness only, not accuracy",
   "sim3_alignment_on_camera_centers": {
-    "scale_openvgl_to_vggt": 0.3354050717155608,
-    "center_residual_median_vggt_units": 0.022703467802965054,
-    "center_residual_max_vggt_units": 0.08953555260345275
+    "scale_openvgl_to_vggt": 0.3354050717155607,
+    "center_residual_median_vggt_units": 0.022703467802965116,
+    "center_residual_max_vggt_units": 0.08953555260345258
+  },
+  "camera_path_vggt_units": {
+    "n_centers": 54,
+    "first_to_last_distance": 1.9625671839688046,
+    "path_length": 2.997916899169034,
+    "bbox_diagonal": 2.2380875426998865
   },
   "point_cloud_agreement_vggt_units": {
+    "method": "exact",
+    "openvgl_source_points": 1571055,
+    "vggt_source_points": 14266368,
+    "openvgl_queried_points": 1571055,
+    "vggt_queried_points": 14266368,
     "openvgl_to_vggt": {
-      "median": 0.007937382126612403,
-      "mean": 0.009509848836258453,
-      "p90": 0.01844036032847237
+      "median": 0.0032221450429788918,
+      "mean": 0.006361015765096167,
+      "p90": 0.0165784467251995
     },
     "vggt_to_openvgl": {
-      "median": 0.016367709197602182,
-      "mean": 0.13969023879964146,
-      "p90": 0.5939873739728474
-    },
-    "openvgl_points_sampled": 200000,
-    "vggt_points_sampled": 200000
+      "median": 0.014845992347693215,
+      "mean": 0.1392078489384755,
+      "p90": 0.598848897377364
+    }
   },
   "openvgl": {
     "model": "OpenVGL",
     "upstream_commit": "8e2b5b8",
-    "weights": "local weights folder (not committed)",
+    "weights": "/home/data/nvme1/openvgl-benchmark/weights",
     "n_images": 54,
     "image_shape_hwc": [
       294,
@@ -597,5 +606,17 @@
         1.2407130002975464
       ]
     ]
+  },
+  "whole_card": {
+    "openvgl": {
+      "sampled_peak_mib": 15629.0,
+      "sampler_period_seconds": 1,
+      "note": "whole-card memory sampled every 1 second beside the run; the sampled peak can miss spikes shorter than the sampler period"
+    },
+    "vggt_omega": {
+      "sampled_peak_mib": 11757.0,
+      "sampler_period_seconds": 1,
+      "note": "whole-card memory sampled every 1 second beside the run; the sampled peak can miss spikes shorter than the sampler period"
+    }
   }
 }

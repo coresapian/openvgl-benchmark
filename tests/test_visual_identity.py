@@ -37,7 +37,7 @@ class VisualIdentityTests(unittest.TestCase):
 
     def test_make_media_regenerates_same_palette(self):
         src = (ROOT / "scripts/make_media.py").read_text()
-        self.assertIn("colours = [(123, 46, 5), (117, 84, 51)]", src)
+        self.assertIn("colors = [(123, 46, 5), (117, 84, 51)]", src)
 
     def test_manifest_records_banner_and_chart(self):
         manifest = json.loads(
