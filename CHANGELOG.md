@@ -6,7 +6,13 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
-- README media regenerated at full quality from the surviving recorded outputs: every point drawn (1,571,055 OpenVGL and 14,266,368 VGGT-Omega, no 70,000-point subsample), hero and memory chart are 2560 px lossless PNG masters, the turntable is a 2560x1066 30 fps FFV1 mathematically lossless master with the README GIF kept only as a labelled lossy distribution copy (1280 px, 30 fps, palette), and counts, roles, settings, sizes, and SHA-256 hashes are recorded in assets/media.manifest.json. The bounded PLY reader guards apply to the full load, and the media tests run under the documented unittest command.
+### Fixed
+
+- Check-work sweep: exact full-cloud agreement metrics replace the 200,000-point sampled upper bounds (OpenVGL to VGGT-Omega median 0.0032, reverse median 0.0148, 90th percentile 0.5988); graphics card corrected to NVIDIA GeForce RTX 4060 Ti; speed compared like for like (load + inference 16.6 s against 29.3 s, inference only 15.5 s against 11.6 s); sampled-peak labeling on whole-card memory; camera path quantities named correctly (first-to-last 1.96, path length 3.00). Media regenerated with correct vertical orientation, labels in a band above each panel so no point is painted over, previews regenerated every-point in real colors at 2560x1036 with manifest entries, GIF distribution copy at exactly 25 fps, measured manifest with source hashes and tool versions, atomic outputs, and a manifest-versus-tracked-assets test. AGENTS.md test information corrected; documentation rules gained a measurement-media carve-out.
+
+### Changed
+
+- README media regenerated at full quality from the surviving recorded outputs: every point drawn (1,571,055 OpenVGL and 14,266,368 VGGT-Omega, no 70,000-point subsample), hero and memory chart are 2560 px lossless PNG masters, the turntable is a 2560x1066 30 fps FFV1 mathematically lossless master with the README GIF kept only as a labeled lossy distribution copy (1280 px, 30 fps, palette), and counts, roles, settings, sizes, and SHA-256 hashes are recorded in assets/media.manifest.json. The bounded PLY reader guards apply to the full load, and the media tests run under the documented unittest command.
 
 - README landing-page pass: centered hero, verdict and short-version sections, truthful badges, section navigation, and an explicit status section; all measured content and caveats kept.
 

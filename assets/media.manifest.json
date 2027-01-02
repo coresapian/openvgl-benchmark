@@ -1,13 +1,26 @@
 {
   "representation": "point cloud",
+  "ffmpeg_version": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
   "models": {
     "OpenVGL": {
       "source_points": 1571055,
-      "drawn_points": 1571055
+      "drawn_points": 1571055,
+      "source": {
+        "path": "outputs/openvgl/scene.ply",
+        "points": 1571055,
+        "bytes": 23566006,
+        "sha256": "d26c5200acffa85f63ffd25c7735c0f10f21c519a293fa3a4ca3b3e3e4e5fe78"
+      }
     },
     "VGGT-Omega": {
       "source_points": 14266368,
-      "drawn_points": 14266368
+      "drawn_points": 14266368,
+      "source": {
+        "path": "outputs/vggt-omega/scene.ply",
+        "points": 14266368,
+        "bytes": 213995702,
+        "sha256": "313d74cff9c6388c4d51e6937467f8912eeb178d2b86ed8dba824c752190a46a"
+      }
     }
   },
   "outputs": {
@@ -16,33 +29,90 @@
       "lossless": true,
       "codec": "png",
       "width": 2560,
-      "height": 980,
-      "bytes": 948167,
-      "sha256": "8147e2e3e4f2f8da22625d7c87fa48d424ff91b0c99d89af7cb2041888ce2eca"
+      "height": 1036,
+      "path": "media/hero.png",
+      "tracked_path": "assets/hero.png",
+      "committed": true,
+      "settings": "top view elevation 90, fit to panel, every point, real colors, 56 px label band over 980 px panel",
+      "drawn_points": {
+        "OpenVGL": 1571055,
+        "VGGT-Omega": 14266368
+      },
+      "bytes": 948588,
+      "sha256": "78848fd7340e9067ef23eec518781508349ff5a2990d33b9a7d26334437bf45f"
+    },
+    "preview-openvgl.png": {
+      "role": "master",
+      "lossless": true,
+      "codec": "png",
+      "width": 2560,
+      "height": 1036,
+      "path": "media/preview-openvgl.png",
+      "tracked_path": "results/preview-openvgl.png",
+      "committed": true,
+      "settings": "top view elevation 90 and front view elevation 0, fit to panel, every point, real colors, 56 px label band over 980 px panel",
+      "drawn_points": {
+        "OpenVGL": 1571055
+      },
+      "bytes": 1117552,
+      "sha256": "34549f65db119ff8787ff464e4f63f0f07faf78bd678c96983b08f2e50186db6"
+    },
+    "preview-vggt-omega.png": {
+      "role": "master",
+      "lossless": true,
+      "codec": "png",
+      "width": 2560,
+      "height": 1036,
+      "path": "media/preview-vggt-omega.png",
+      "tracked_path": "results/preview-vggt-omega.png",
+      "committed": true,
+      "settings": "top view elevation 90 and front view elevation 0, fit to panel, every point, real colors, 56 px label band over 980 px panel",
+      "drawn_points": {
+        "VGGT-Omega": 14266368
+      },
+      "bytes": 824481,
+      "sha256": "c53640ac34568472f163fe9bd0a2b7873580c32bd79f87a43a9db497cbdc355f"
     },
     "turntable.master.mkv": {
       "role": "master",
       "lossless": true,
       "codec": "ffv1",
       "width": 2560,
-      "height": 1066,
+      "height": 1122,
       "fps": 30,
       "frames": 360,
-      "bytes": 128282847,
-      "sha256": "175f9d4f45d9e1cffbe5b91c01c4d520312b0c5403dd7ee4c96354a2b21dd7ee"
+      "duration_seconds": 12.0,
+      "path": "media/turntable.master.mkv",
+      "committed": false,
+      "settings": "ffv1 level 3, gbrp, slices 24, slicecrc 1, elevation 20, one degree per frame, every point, real colors, 56 px label band over 1066 px panel",
+      "drawn_points": {
+        "OpenVGL": 1571055,
+        "VGGT-Omega": 14266368
+      },
+      "note": "not committed: about 128 MB, over the 100 MB hosting file limit; generated beside the distribution copy in media/ by scripts/make_media.py",
+      "bytes": 128424066,
+      "sha256": "dbc34b96ae9707decbf6b158778fc8e9b3d9d601ec348fad26bd54c6fd2a499e"
     },
     "turntable.distribution.gif": {
       "role": "distribution",
       "lossless": false,
       "codec": "gif",
       "width": 1280,
-      "height": 533,
-      "fps": 30,
-      "frames": 360,
-      "settings": "scale=1280 lanczos, palettegen max_colors=256, paletteuse dither=none, from turntable.master.mkv",
-      "note": "README copy only; judge from turntable.master.mkv",
-      "bytes": 15039769,
-      "sha256": "6963133ceeaa2bddd571dd1c6bfa4f06d78a7f8acb6bd8792b652bcc72062d59"
+      "height": 561,
+      "fps": 25,
+      "frames": 300,
+      "duration_seconds": 12.0,
+      "path": "media/turntable.distribution.gif",
+      "tracked_path": "assets/turntable.distribution.gif",
+      "committed": true,
+      "settings": "fps=25, scale=1280:561 lanczos, palettegen max_colors=256, paletteuse dither=none, from turntable.master.mkv",
+      "drawn_points": {
+        "OpenVGL": 1571055,
+        "VGGT-Omega": 14266368
+      },
+      "note": "labeled lossy distribution copy for the README only; judge quality from turntable.master.mkv",
+      "bytes": 12618920,
+      "sha256": "7f0cef54a1cba3d159fe3ab257aa0270bb8fe9fc6ada43200c3712a1640a7c17"
     },
     "memory-chart.png": {
       "role": "master",
@@ -50,8 +120,32 @@
       "codec": "png",
       "width": 2560,
       "height": 972,
-      "bytes": 52599,
-      "sha256": "079235ae7f6918ab8f0cd0fc7f62e0e9fa13fddb6f377e63d751705884cf7272"
+      "path": "media/memory-chart.png",
+      "tracked_path": "assets/memory-chart.png",
+      "committed": true,
+      "settings": "whole-card peak memory from logs/openvgl-vram.csv and logs/vggt-vram.csv (max used_mib); load + inference seconds from the summary files, inference-only note on chart",
+      "bytes": 71677,
+      "sha256": "ee2433bd68f4b933a1f0a98a6c87d136a1fb1d92bcc605fba38728b7a2d23c74"
     }
+  },
+  "chart": {
+    "memory_mib": [
+      15629,
+      11757
+    ],
+    "load_plus_inference_seconds": [
+      16.61,
+      29.288
+    ],
+    "inference_only_seconds": [
+      15.511,
+      11.619
+    ],
+    "sources": [
+      "logs/openvgl-vram.csv",
+      "logs/vggt-vram.csv",
+      "outputs/openvgl/summary.json",
+      "outputs/vggt-omega/summary.json"
+    ]
   }
 }
