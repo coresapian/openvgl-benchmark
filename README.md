@@ -36,7 +36,7 @@ OpenVGL is the December 2026 feed-forward geometry model from Cornell and Carneg
 
 ![Rotating view of both point clouds](assets/turntable.gif)
 
-*Both reconstructions, turning. Same input, two models, no cherry-picked angle.*
+*Both reconstructions, turning, every point drawn (1,571,055 OpenVGL and 14,266,368 VGGT-Omega). Same input, two models, no cherry-picked angle. This GIF is a labelled lossy distribution copy; scripts/make_media.py writes the 2560 px, 30 fps FFV1 lossless master (turntable.master.mkv) beside it, with counts in media.manifest.json.*
 
 ## Key results
 
