@@ -138,7 +138,7 @@ def make_chart(path, memory_mib, seconds):
     predates NumPy 2 with NumPy 2, and its layout code crashes.
     """
     width, height = WIDTH, 972
-    img = Image.new("RGB", (width, height), (255, 255, 255))
+    img = Image.new("RGB", (width, height), (247, 238, 220))
     d = ImageDraw.Draw(img)
     title_f, label_f, value_f = _font(40), _font(34), _font(38)
     panels = [
@@ -148,23 +148,26 @@ def make_chart(path, memory_mib, seconds):
         ("Inference time, 54 frames (lower is better)",
          "Seconds", seconds, 19.5, "{:,.1f}", None),
     ]
-    colours = [(179, 85, 46), (46, 109, 179)]
+    # Brand bible v1.1 Paper tokens: Deep Rust and Muted on
+    # Warm Paper. Value labels are Warm Paper (8.15:1 and
+    # 5.93:1); the limit line is Signal, signal only.
+    colours = [(123, 46, 5), (117, 84, 51)]
     names = ["OpenVGL", "VGGT-Omega"]
     for i, (title, ylabel, values, ymax, fmt, limit) in enumerate(panels):
         x0 = 90 + i * (width // 2)
         x1 = x0 + width // 2 - 180
         top, bottom = 150, height - 150
-        d.text(((x0 + x1) // 2, 55), title, fill=(0, 0, 0),
+        d.text(((x0 + x1) // 2, 55), title, fill=(57, 34, 15),
                font=title_f, anchor="ma")
-        d.text((x0, 105), ylabel, fill=(60, 60, 60), font=label_f)
-        d.line([x0, bottom, x1, bottom], fill=(0, 0, 0), width=3)
-        d.line([x0, top, x0, bottom], fill=(0, 0, 0), width=3)
+        d.text((x0, 105), ylabel, fill=(117, 84, 51), font=label_f)
+        d.line([x0, bottom, x1, bottom], fill=(57, 34, 15), width=3)
+        d.line([x0, top, x0, bottom], fill=(57, 34, 15), width=3)
         if limit is not None:
             ly = bottom - (bottom - top) * limit[0] / ymax
             for x in range(x0, x1, 28):
-                d.line([x, ly, min(x + 16, x1), ly], fill=(200, 0, 0),
+                d.line([x, ly, min(x + 16, x1), ly], fill=(201, 75, 50),
                        width=3)
-            d.text((x0 + 8, ly - 48), limit[1], fill=(200, 0, 0),
+            d.text((x0 + 8, ly - 48), limit[1], fill=(201, 75, 50),
                    font=label_f)
         slot = (x1 - x0) // 2
         for j, (name, value) in enumerate(zip(names, values)):
@@ -173,9 +176,9 @@ def make_chart(path, memory_mib, seconds):
             by = bottom - (bottom - top) * value / ymax
             d.rectangle([bx0, by, bx1, bottom], fill=colours[j])
             d.text(((bx0 + bx1) // 2, by + 16), fmt.format(value),
-                   fill=(255, 255, 255), font=value_f, anchor="ma")
+                   fill=(247, 238, 220), font=value_f, anchor="ma")
             d.text(((bx0 + bx1) // 2, bottom + 18), name,
-                   fill=(0, 0, 0), font=label_f, anchor="ma")
+                   fill=(57, 34, 15), font=label_f, anchor="ma")
     img.save(path)
     return path
 

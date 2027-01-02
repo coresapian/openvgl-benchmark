@@ -50,8 +50,17 @@
       "codec": "png",
       "width": 2560,
       "height": 972,
-      "bytes": 52599,
-      "sha256": "079235ae7f6918ab8f0cd0fc7f62e0e9fa13fddb6f377e63d751705884cf7272"
+      "bytes": 51957,
+      "sha256": "54a3c1217d8fb1ba97e9a4ee6b2d097d4c8b0793e2dfa18f64348f406ed064d5"
+    },
+    "readme-banner.png": {
+      "role": "master",
+      "lossless": true,
+      "codec": "png",
+      "width": 2560,
+      "height": 800,
+      "bytes": 125287,
+      "sha256": "69ce3bed9d11a2cf3b1a28cf6912c71dd5c5a35807a9f7091ead791aba176e25"
     }
   }
 }
