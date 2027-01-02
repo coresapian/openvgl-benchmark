@@ -104,7 +104,7 @@ def main():
         extrinsics=extr.astype(np.float32),
         intrinsics=intr.astype(np.float32),
         world_points=world,
-        colors=colors.astype(np.float16),
+        colors=colors.astype(np.float32),
         proc_hw=np.array([H, W]),
         scale_status=np.array(["uncalibrated"]),
     )
@@ -137,6 +137,7 @@ def main():
         "checkpoint_revision": VGGT_REVISION,
         "checkpoint_sha256": VGGT_SHA256,
         "n_images": int(S),
+        "image_shape_hwc": [int(H), int(W), 3],
         "image_resolution": 512,
         "model_load_seconds": round(t_load, 3),
         "inference_seconds": round(t_infer, 3),

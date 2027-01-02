@@ -7,6 +7,8 @@ Standard library only. Run from the repository root:
 import hashlib
 import io
 import pickle
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -175,12 +177,14 @@ class UpstreamPinTests(unittest.TestCase):
             capture_output=True, text=True, check=True).stdout.strip()
         return repo, head
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed here")
     def test_clean_git_checkout_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo, head = self._clean_repo(tmp)
             self.assertEqual(
                 benchlib.verify_upstream_pin(repo, expected_commit=head), head)
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed here")
     def test_ignored_shadow_library_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo, head = self._clean_repo(tmp)
@@ -188,6 +192,7 @@ class UpstreamPinTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 benchlib.verify_upstream_pin(repo, expected_commit=head)
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed here")
     def test_bytecode_cache_fails_until_cleaned(self):
         # No cache exemption: a planted .pyc fails the proof. The
         # cleaning step deletes it, and only then does the tree pass.
@@ -204,6 +209,7 @@ class UpstreamPinTests(unittest.TestCase):
             self.assertEqual(
                 benchlib.verify_upstream_pin(repo, expected_commit=head), head)
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed here")
     def test_assume_unchanged_edit_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo, head = self._clean_repo(tmp)
@@ -215,6 +221,7 @@ class UpstreamPinTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 benchlib.verify_upstream_pin(repo, expected_commit=head)
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed here")
     def test_skip_worktree_edit_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo, head = self._clean_repo(tmp)
@@ -225,6 +232,7 @@ class UpstreamPinTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 benchlib.verify_upstream_pin(repo, expected_commit=head)
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed here")
     def test_tracked_symlink_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo, head = self._clean_repo(tmp)
@@ -241,6 +249,7 @@ class UpstreamPinTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 benchlib.verify_upstream_pin(repo, expected_commit=head)
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed here")
     def test_empty_extra_directory_rejected(self):
         # git status cannot see an empty directory at all.
         with tempfile.TemporaryDirectory() as tmp:
@@ -249,6 +258,7 @@ class UpstreamPinTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 benchlib.verify_upstream_pin(repo, expected_commit=head)
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed here")
     def test_git_checkout_at_wrong_commit_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run(["git", "init", "-q", tmp], check=True)
@@ -343,6 +353,27 @@ class ScriptGuardTests(unittest.TestCase):
         self.assertIn("--no-deps", vcs)
         self.assertIn("git+https://github.com/facebookresearch/vggt-omega@", vcs)
         self.assertNotIn("vggt-omega", self._read("requirements.lock"))
+
+    def test_requirements_pins_agree_with_lock(self):
+        # Every exact pin in requirements.txt must appear in the
+        # hashed lock at the same version, so the two install routes
+        # can never silently resolve different packages.
+        def pins(text):
+            found = {}
+            for name, version in re.findall(
+                    r"^([A-Za-z0-9_.-]+)==([^\s\\;]+)", text, re.MULTILINE):
+                found[re.sub(r"[-_.]+", "-", name.lower())] = version
+            return found
+
+        required = pins(self._read("requirements.txt"))
+        locked = pins(self._read("requirements.lock"))
+        self.assertTrue(required, "no pins parsed from requirements.txt")
+        for name, version in required.items():
+            self.assertIn(name, locked, f"{name} missing from requirements.lock")
+            self.assertEqual(
+                locked[name], version,
+                f"{name}: requirements.txt pins {version}, "
+                f"requirements.lock pins {locked[name]}")
 
     def test_summary_writes_no_absolute_weights_path(self):
         text = self._read("scripts/run_openvgl.py")

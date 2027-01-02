@@ -27,8 +27,11 @@ OPENVGL_WEIGHT_SHA256 = {
 # PLY bounds: a header is a few hundred bytes in every file this
 # harness writes or reads. The largest recorded cloud is 14,266,368
 # vertices, so the cap sits just above the real range at 20 million:
-# a crafted file cannot make a reader allocate gigabytes before any
-# subsampling happens, and readers memory-map and subsample first.
+# a crafted file cannot make a reader allocate gigabytes. Readers
+# memory-map the body after this bounded header check. The media
+# reader loads every vertex, and the comparison is exact over the
+# full clouds by default; sampling happens only as an explicit
+# diagnostic when --max-points is given.
 MAX_PLY_HEADER_BYTES = 65536
 MAX_PLY_VERTICES = 20_000_000
 PLY_RECORD_BYTES = 15  # 3 float32 coordinates + 3 unsigned byte colours
