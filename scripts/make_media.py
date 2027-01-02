@@ -17,6 +17,8 @@ Outputs (in $BENCH_DIR/media, default beside this repository):
   turntable.distribution.gif  1280x561, 25 fps, 300 frames, labeled lossy
                               distribution copy for the README
   memory-chart.png            2560x972 lossless PNG master
+  readme-banner.png           tracked artwork, recorded in the manifest
+                              when present under assets/ (not rendered)
   media.manifest.json         measured counts, dimensions, settings, hashes,
                               and master/distribution roles
 
@@ -200,6 +202,34 @@ def _probe_png(path):
         if img.format != "PNG":
             raise RuntimeError(f"{path} probed as {img.format}, not PNG")
         return {"codec": "png", "width": img.size[0], "height": img.size[1]}
+
+
+def banner_entry(path):
+    """Manifest entry for the tracked README banner, when present.
+
+    The banner is artwork, not rendered from the PLY outputs, so a
+    media regeneration records it beside the rendered outputs instead
+    of dropping it from the manifest. Returns None when the banner
+    file is absent from the benchmark folder.
+    """
+    path = Path(path)
+    if not path.is_file():
+        return None
+    measured = _probe_png(path)
+    record = file_record(path)
+    return {
+        "role": "master",
+        "lossless": True,
+        "codec": measured["codec"],
+        "bytes": record["bytes"],
+        "sha256": record["sha256"],
+        "width": measured["width"],
+        "height": measured["height"],
+        "tracked_path": "assets/readme-banner.png",
+        "committed": True,
+        "settings": "brand bible v1.1 Screen banner, double-triangle "
+                    "mark and lockup, lossless PNG master",
+    }
 
 
 def _probe_gif(path):
@@ -790,6 +820,13 @@ def main():
         {})
     print("memory-chart.png: memory MiB", inputs["memory_mib"],
           "load + inference seconds", inputs["seconds"])
+    # Tracked banner artwork: record it so regeneration keeps the
+    # manifest complete beside the rendered outputs.
+    banner = banner_entry(BASE / "assets" / "readme-banner.png")
+    if banner is not None:
+        manifest["outputs"]["readme-banner.png"] = banner
+        _write_manifest(manifest)
+        print("readme-banner.png: recorded", banner["bytes"], "bytes")
     print("media done", json.dumps(manifest["models"]))
 
 

@@ -274,6 +274,25 @@ class MakeMediaTests(unittest.TestCase):
             self.assertEqual(record["sha256"],
                              hashlib.sha256(blob).hexdigest())
 
+    def test_banner_entry_records_tracked_artwork(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "readme-banner.png"
+            self.assertIsNone(mm.banner_entry(missing))
+            Image.new("RGB", (2560, 800), (9, 7, 4)).save(missing)
+            entry = mm.banner_entry(missing)
+            self.assertEqual(entry["role"], "master")
+            self.assertTrue(entry["lossless"])
+            self.assertEqual(entry["codec"], "png")
+            self.assertEqual((entry["width"], entry["height"]),
+                             (2560, 800))
+            self.assertEqual(entry["tracked_path"],
+                             "assets/readme-banner.png")
+            self.assertTrue(entry["committed"])
+            self.assertEqual(entry["bytes"], missing.stat().st_size)
+            self.assertEqual(
+                entry["sha256"],
+                hashlib.sha256(missing.read_bytes()).hexdigest())
+
     def test_no_subsample_or_lossy_master_in_source(self):
         src = (Path(__file__).resolve().parent.parent / "scripts"
                / "make_media.py").read_text()
