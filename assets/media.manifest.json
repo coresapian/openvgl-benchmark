@@ -91,7 +91,7 @@
       },
       "note": "not committed: about 128 MB, over the 100 MB hosting file limit; generated beside the distribution copy in media/ by scripts/make_media.py",
       "bytes": 128424066,
-      "sha256": "dbc34b96ae9707decbf6b158778fc8e9b3d9d601ec348fad26bd54c6fd2a499e"
+      "sha256": "2e810d06f1bde0623dfa614341bd6359628da6848e2fe8250c93f3457f260ece"
     },
     "turntable.distribution.gif": {
       "role": "distribution",
@@ -124,8 +124,8 @@
       "tracked_path": "assets/memory-chart.png",
       "committed": true,
       "settings": "whole-card peak memory from logs/openvgl-vram.csv and logs/vggt-vram.csv (max used_mib); load + inference seconds from the summary files, inference-only note on chart",
-      "bytes": 71306,
-      "sha256": "7c271dd1f176dfa0c4017e3d0a4992d8ffe0152475dc7e6edb4fcd601a46470f"
+      "bytes": 74905,
+      "sha256": "c7b55b69c835a6f58a16e27b696d2267126112cd7cc7c5c650a9195750c33ef0"
     },
     "readme-banner.png": {
       "role": "master",
