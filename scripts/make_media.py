@@ -13,13 +13,15 @@ Outputs (in $BENCH_DIR/media, default beside this repository):
   media.manifest.json         counts, settings, master/distribution roles
 Run where the benchmark outputs live; set BENCH_DIR to the run folder.
 """
+import hashlib
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 BASE = Path(os.environ.get("BENCH_DIR", Path(__file__).resolve().parent.parent))
 OUT = BASE / "media"
@@ -35,22 +37,22 @@ MODELS = [
 
 
 def load(path):
-    """Load every vertex of a binary XYZ+RGB PLY. No subsampling."""
+    """Load every vertex of a binary XYZ+RGB PLY. No subsampling.
+
+    The bounded reader from benchlib still applies: header size and
+    vertex count are capped and the body must be exactly the size the
+    header promises before any point is read.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from benchlib import check_ply_body_size, read_ply_header
+
     with open(path, "rb") as f:
-        header = b""
-        while not header.endswith(b"end_header\n"):
-            chunk = f.read(1)
-            if not chunk:
-                raise ValueError(f"truncated PLY header: {path}")
-            header += chunk
-        text = header.decode()
-        count = int([l for l in text.splitlines()
-                     if l.startswith("element vertex")][0].split()[-1])
-        dt = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4"),
-                       ("r", "u1"), ("g", "u1"), ("b", "u1")])
-        data = np.fromfile(f, dtype=dt, count=count)
-    if len(data) != count:
-        raise ValueError(f"PLY body short: {path} {len(data)} != {count}")
+        count, header_bytes = read_ply_header(f)
+    check_ply_body_size(path, count, header_bytes)
+    dt = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4"),
+                   ("r", "u1"), ("g", "u1"), ("b", "u1")])
+    data = np.memmap(path, dtype=dt, mode="r", offset=header_bytes,
+                     shape=(count,))
     pts = np.stack([data["x"], data["y"], data["z"]], axis=1).astype(np.float64)
     rgb = np.stack([data["r"], data["g"], data["b"]], axis=1).astype(np.uint8)
     finite = np.isfinite(pts).all(axis=1)
@@ -59,8 +61,18 @@ def load(path):
     return pts, rgb
 
 
+def file_record(path, **fields):
+    """Manifest entry with the file size and SHA-256 of what was written."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return {**fields, "bytes": path.stat().st_size,
+            "sha256": digest.hexdigest()}
+
+
 def render_panel(pts, rgb, azimuth_deg, elevation_deg, width, height,
-                 centre, radius):
+                 centre, radius, fit=False):
     """Orthographic depth-buffered splat of every point, one pixel each.
 
     Returns (image uint8 HxWx3, drawn_count). Painter order by depth so the
@@ -78,6 +90,12 @@ def render_panel(pts, rgb, azimuth_deg, elevation_deg, width, height,
     y2 = ce * y - se * z
     depth = se * y + ce * z
     scale = 0.48 * min(width, height) / radius
+    if fit:
+        # Still image only: fill the panel from the projected extents.
+        # Every point still lands inside; the turntable keeps the fixed
+        # sphere scale above so its framing never pulses between frames.
+        scale = min(0.48 * width / np.abs(x).max(),
+                    0.48 * height / np.abs(y2).max())
     u = np.rint(width / 2 + x * scale).astype(np.int64)
     v = np.rint(height / 2 + y2 * scale).astype(np.int64)
     inside = (u >= 0) & (u < width) & (v >= 0) & (v < height)
@@ -95,12 +113,71 @@ def panel_geometry(pts):
     return centre, radius
 
 
+
+def _font(size):
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
 def label(img, text):
     pil = Image.fromarray(img)
     d = ImageDraw.Draw(pil)
-    d.rectangle([0, 0, 8 + 7 * len(text), 22], fill=(255, 255, 255))
-    d.text((4, 4), text, fill=(0, 0, 0))
+    font = _font(28)
+    box = d.textbbox((0, 0), text, font=font)
+    d.rectangle([0, 0, box[2] + 16, box[3] + 16], fill=(255, 255, 255))
+    d.text((8, 8), text, fill=(0, 0, 0), font=font)
     return np.asarray(pil)
+
+def make_chart(path, memory_mib, seconds):
+    """2560x972 lossless PNG bar chart, drawn directly with Pillow.
+
+    memory_mib and seconds are (OpenVGL, VGGT-Omega) pairs. No
+    matplotlib: the recorded environment pairs a matplotlib that
+    predates NumPy 2 with NumPy 2, and its layout code crashes.
+    """
+    width, height = WIDTH, 972
+    img = Image.new("RGB", (width, height), (255, 255, 255))
+    d = ImageDraw.Draw(img)
+    title_f, label_f, value_f = _font(40), _font(34), _font(38)
+    panels = [
+        ("Peak card memory, 54 frames (lower is better)",
+         "Whole-card peak memory (MiB)", memory_mib, 18500, "{:,.0f}",
+         (16380, "card limit 16,380 MiB")),
+        ("Inference time, 54 frames (lower is better)",
+         "Seconds", seconds, 19.5, "{:,.1f}", None),
+    ]
+    colours = [(179, 85, 46), (46, 109, 179)]
+    names = ["OpenVGL", "VGGT-Omega"]
+    for i, (title, ylabel, values, ymax, fmt, limit) in enumerate(panels):
+        x0 = 90 + i * (width // 2)
+        x1 = x0 + width // 2 - 180
+        top, bottom = 150, height - 150
+        d.text(((x0 + x1) // 2, 55), title, fill=(0, 0, 0),
+               font=title_f, anchor="ma")
+        d.text((x0, 105), ylabel, fill=(60, 60, 60), font=label_f)
+        d.line([x0, bottom, x1, bottom], fill=(0, 0, 0), width=3)
+        d.line([x0, top, x0, bottom], fill=(0, 0, 0), width=3)
+        if limit is not None:
+            ly = bottom - (bottom - top) * limit[0] / ymax
+            for x in range(x0, x1, 28):
+                d.line([x, ly, min(x + 16, x1), ly], fill=(200, 0, 0),
+                       width=3)
+            d.text((x0 + 8, ly - 48), limit[1], fill=(200, 0, 0),
+                   font=label_f)
+        slot = (x1 - x0) // 2
+        for j, (name, value) in enumerate(zip(names, values)):
+            bx0 = x0 + j * slot + slot // 4
+            bx1 = x0 + (j + 1) * slot - slot // 4
+            by = bottom - (bottom - top) * value / ymax
+            d.rectangle([bx0, by, bx1, bottom], fill=colours[j])
+            d.text(((bx0 + bx1) // 2, by + 16), fmt.format(value),
+                   fill=(255, 255, 255), font=value_f, anchor="ma")
+            d.text(((bx0 + bx1) // 2, bottom + 18), name,
+                   fill=(0, 0, 0), font=label_f, anchor="ma")
+    img.save(path)
+    return path
 
 
 def main():
@@ -121,12 +198,13 @@ def main():
     panels = []
     for name, pts, rgb, centre, radius in clouds:
         img, drawn = render_panel(pts, rgb, 0, 90, WIDTH // 2, 980,
-                                  centre, radius)
+                                  centre, radius, fit=True)
         assert drawn == len(pts), (name, drawn, len(pts))
         panels.append(label(img, f"{name} - all {len(pts):,} points, top view"))
     Image.fromarray(np.hstack(panels)).save(OUT / "hero.png")
-    manifest["outputs"]["hero.png"] = {
-        "role": "master", "lossless": True, "width": WIDTH, "height": 980}
+    manifest["outputs"]["hero.png"] = file_record(
+        OUT / "hero.png", role="master", lossless=True, codec="png",
+        width=WIDTH, height=980)
     print("hero done")
 
     # Turntable master: FFV1 lossless, 30 fps, every point every frame.
@@ -150,10 +228,9 @@ def main():
     proc.stdin.close()
     if proc.wait() != 0:
         raise RuntimeError("FFV1 master encode failed")
-    manifest["outputs"]["turntable.master.mkv"] = {
-        "role": "master", "lossless": True, "codec": "ffv1",
-        "width": WIDTH, "height": TURNTABLE_HEIGHT, "fps": FPS,
-        "frames": FRAMES}
+    manifest["outputs"]["turntable.master.mkv"] = file_record(
+        master, role="master", lossless=True, codec="ffv1",
+        width=WIDTH, height=TURNTABLE_HEIGHT, fps=FPS, frames=FRAMES)
 
     # Labelled lossy distribution copy for the README (GIF palette).
     dist = OUT / "turntable.distribution.gif"
@@ -162,45 +239,24 @@ def main():
          f"fps={FPS},scale=1280:-1:flags=lanczos,split[a][b];"
          "[a]palettegen=max_colors=256[p];[b][p]paletteuse=dither=none",
          str(dist)], check=True)
-    manifest["outputs"]["turntable.distribution.gif"] = {
-        "role": "distribution", "lossless": False, "codec": "gif",
-        "width": 1280, "fps": FPS,
-        "note": "README copy only; judge from turntable.master.mkv"}
+    manifest["outputs"]["turntable.distribution.gif"] = file_record(
+        dist, role="distribution", lossless=False, codec="gif",
+        width=1280, height=round(TURNTABLE_HEIGHT / 2), fps=FPS,
+        frames=FRAMES,
+        settings="scale=1280 lanczos, palettegen max_colors=256, "
+                 "paletteuse dither=none, from turntable.master.mkv",
+        note="README copy only; judge from turntable.master.mkv")
 
     # Memory and speed chart from the recorded summaries, 2560 px wide.
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
     ov = json.loads((BASE / "outputs/openvgl/summary.json").read_text())
     vg = json.loads((BASE / "outputs/vggt-omega/summary.json").read_text())
-    card_peak = {"OpenVGL": 15629, "VGGT-Omega": 11757}
-    fig, axes = plt.subplots(1, 2, figsize=(12.8, 4.86))
-    names = ["OpenVGL", "VGGT-Omega"]
-    axes[0].bar(names, [card_peak[n] for n in names],
-                color=["#b3552e", "#2e6db3"])
-    axes[0].axhline(16380, color="red", linestyle="--", linewidth=1)
-    axes[0].set_ylim(0, 18500)
-    axes[0].text(-0.42, 16900, "card limit 16,380 MiB", color="red",
-                 fontsize=8.5)
-    axes[0].set_ylabel("Whole-card peak memory (MiB)")
-    axes[0].set_title("Peak card memory, 54 frames (lower is better)")
-    axes[1].bar(names, [ov["model_load_and_inference_seconds"],
-                        vg["inference_seconds"]],
-                color=["#b3552e", "#2e6db3"])
-    axes[1].set_ylim(0, 19.5)
-    axes[1].set_ylabel("Seconds")
-    axes[1].set_title("Inference time, 54 frames (lower is better)")
-    for ax in axes:
-        for bar in ax.patches:
-            ax.annotate(f"{bar.get_height():,.1f}",
-                        (bar.get_x() + bar.get_width() / 2, bar.get_height()),
-                        ha="center", va="bottom", fontsize=10)
-        ax.spines[["top", "right"]].set_visible(False)
-    fig.tight_layout()
-    fig.savefig(OUT / "memory-chart.png", dpi=200)
-    plt.close(fig)
-    manifest["outputs"]["memory-chart.png"] = {
-        "role": "master", "lossless": True, "width": WIDTH}
+    # Whole-card peaks from the 1 s sampler in the benchmark log.
+    make_chart(OUT / "memory-chart.png", (15629, 11757),
+               (ov["model_load_and_inference_seconds"],
+                vg["inference_seconds"]))
+    manifest["outputs"]["memory-chart.png"] = file_record(
+        OUT / "memory-chart.png", role="master", lossless=True,
+        codec="png", width=WIDTH, height=972)
     (OUT / "media.manifest.json").write_text(json.dumps(manifest, indent=2))
     print("media done", json.dumps(manifest["models"]))
 

@@ -3,7 +3,7 @@
 These are skipped, not failed, on machines without the dependencies.
 They exist so the weights_only behaviour is proven against a real
 torch.load, not only a stub, and the umeyama guards and the PLY
-subsample path are proven against real numpy. Run them in the
+full-load path are proven against real numpy. Run them in the
 benchmark environment:
 
     python3 -m unittest discover -s tests -v
@@ -126,13 +126,13 @@ class CompareGuardTests(unittest.TestCase):
                                      ("r", "u1"), ("g", "u1"), ("b", "u1")])
             rec["x"] = np.arange(n, dtype=np.float32)
             path.write_bytes(header + rec.tobytes())
-            pts, rgb = make_media.load(path, 50)
-            self.assertEqual(len(pts), 50)
-            self.assertEqual(rgb.shape, (50, 3))
-            # A truncated body is refused before any sampling.
+            pts, rgb = make_media.load(path)
+            self.assertEqual(len(pts), n)
+            self.assertEqual(rgb.shape, (n, 3))
+            # A truncated body is refused before any point is read.
             path.write_bytes(header + rec.tobytes()[:100])
             with self.assertRaises(ValueError):
-                make_media.load(path, 50)
+                make_media.load(path)
 
     def test_zero_vertex_ply_is_a_clean_refusal(self):
         compare = self._import_compare()
